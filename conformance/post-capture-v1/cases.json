@@ -1,0 +1,22 @@
+{
+  "profile": "post-capture-v1",
+  "currency": "USD",
+  "cases": [
+    {"id":"matched","input":{"expectedAmountMinor":"200","receipt":{"amountMinor":"200"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"amount-absent","input":{"expectedAmountMinor":"200","receipt":{}},"expected":{"mayContinue":false,"failedChecks":["amount"]}},
+    {"id":"amount-null","input":{"expectedAmountMinor":"200","receipt":{"amountMinor":null}},"expected":{"mayContinue":false,"failedChecks":["amount"]}},
+    {"id":"mismatch","input":{"expectedAmountMinor":"200","receipt":{"amountMinor":"201"}},"expected":{"mayContinue":false,"failedChecks":["amount"]}},
+    {"id":"zero-matches","input":{"expectedAmountMinor":"0","receipt":{"amountMinor":"0"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"zero-missing","input":{"expectedAmountMinor":"0","receipt":{}},"expected":{"mayContinue":false,"failedChecks":["amount"]}},
+    {"id":"receipt-absent","input":{"expectedAmountMinor":"200"},"expected":{"mayContinue":false,"failedChecks":["amount","receipt"]}},
+    {"id":"payment-alone","input":{"expectedAmountMinor":"200","payment":{"amountMinor":"200"}},"expected":{"mayContinue":false,"failedChecks":["receipt"]}},
+    {"id":"receipt-alias","input":{"expectedAmountMinor":"200","receipt":{"capturedAmountMinor":"200"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"null-uses-receipt-alias","input":{"expectedAmountMinor":"200","receipt":{"amountMinor":null,"capturedAmountMinor":"200"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"payment-fallback","input":{"expectedAmountMinor":"200","receipt":{},"payment":{"amountMinor":"200"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"empty-fallback","input":{"expectedAmountMinor":"200","receipt":{},"payment":{"amountMinor":null}},"expected":{"mayContinue":false,"failedChecks":["amount"]}},
+    {"id":"receipt-precedes-alias","input":{"expectedAmountMinor":"200","receipt":{"amountMinor":"201","capturedAmountMinor":"200"}},"expected":{"mayContinue":false,"failedChecks":["amount"]}},
+    {"id":"alias-precedes-payment","input":{"expectedAmountMinor":"200","receipt":{"capturedAmountMinor":"201"},"payment":{"amountMinor":"200"}},"expected":{"mayContinue":false,"failedChecks":["amount"]}},
+    {"id":"large-minor-units","input":{"expectedAmountMinor":"9007199254740993","receipt":{"amountMinor":"9007199254740993"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"adjacent-large-amount","input":{"expectedAmountMinor":"9007199254740993","receipt":{"amountMinor":"9007199254740992"}},"expected":{"mayContinue":false,"failedChecks":["amount"]}}
+  ]
+}
