@@ -18,6 +18,8 @@
   },
   "files": [
     "src",
+    "conformance/post-capture-v1",
+    "examples/post-capture.mjs",
     "README.md",
     "LICENSE",
     "SECURITY.md"

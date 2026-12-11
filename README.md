@@ -37,6 +37,10 @@ if (!decision.mayContinue) {
 - REVIEW: execution or required evidence could not be established.
 - Optional checks are reported; they never override required failures.
 
+The [post-capture conformance kit](conformance/post-capture-v1/README.md) includes synthetic JSON vectors, a standalone TypeScript reference, and a language-independent CI runner for fixed-price receipt and amount checks.
+
+To test the [package adapter](examples/post-capture.mjs) from this checkout, run `python conformance/post-capture-v1/check.py -- node examples/post-capture.mjs`.
+
 ## Evidence and trust boundaries
 
 `evidenceCheck` requires a separate caller-provided evidence entry. `exactAmountCheck` compares canonical integer minor-unit strings and currency identifiers; no floating-point money conversion. Missing evidence fails closed. Caller-provided validators must be trusted, synchronous code; only literal true passes. Do not accept a tool's self-reported receipt as authenticated evidence. The caller must independently authenticate provider data and bind it to the operation. This library checks declared conditions, not factual truth, authorization, or cryptographic authenticity. It does not execute payments or network requests.
