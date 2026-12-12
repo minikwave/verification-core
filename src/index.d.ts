@@ -6,3 +6,27 @@ export type VerificationResult = {status: "PASS" | "BLOCK" | "REVIEW"; mayContin
 export declare function verifyOutcome(input?: {execution?: Execution; profile?: Profile; evidence?: Record<string, unknown>}): VerificationResult;
 export declare function evidenceCheck(id: string, key: string, validate: (value: unknown)=>Verdict): Check;
 export declare function exactAmountCheck(id: string, key: string, expected: {amountMinor: string; currency: string}): Check;
+
+/** Authenticated inputs for one successful fixed-price capture. */
+export interface CaptureEvidence {
+  amountMinor?: string | null;
+  transactionId?: string | null;
+  currency?: string | null;
+}
+
+export interface CaptureInput {
+  expectedAmountMinor: string;
+  /** Supply the trusted ID to require complete transaction and currency fields. */
+  expectedTransactionId?: string;
+  receipt?: CaptureEvidence & { capturedAmountMinor?: string | null };
+  payment?: CaptureEvidence;
+}
+
+export interface CaptureDecision {
+  mayContinue: boolean;
+  failedChecks: ("amount" | "currency" | "receipt" | "transactionId")[];
+}
+
+export type CapturePolicy = "receipt-or-payment" | "receipt-only";
+/** Pass the expected currency from trusted configuration. The default policy is receipt-or-payment. */
+export declare function decideCapture(input: CaptureInput, currency: string, policy?: CapturePolicy): CaptureDecision;

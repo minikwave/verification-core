@@ -1,20 +1,25 @@
 """Run an external adapter on each post-capture-v1 fixture (Python 3.8+)."""
+import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 
-def main(command):
+def main(command, policy="receipt-or-payment", suite_file="cases.json"):
     if not command:
-        print("Usage: python check.py -- COMMAND [ARG ...]", file=sys.stderr)
+        print("Usage: python check.py [--suite SUITE] [--policy POLICY] -- COMMAND [ARG ...]", file=sys.stderr)
         return 2
-    suite = json.loads(Path(__file__).with_name("cases.json").read_text(encoding="utf-8"))
+    suite = json.loads(Path(__file__).with_name(suite_file).read_text(encoding="utf-8"))
+    overrides = json.loads(Path(__file__).with_name("policy-overrides.json").read_text(encoding="utf-8"))[policy]
+    environment = dict(os.environ, VERIFICATION_CORE_CAPTURE_POLICY=policy)
     failures = 0
     for case in suite["cases"]:
         try:
             result = subprocess.run(
                 command,
+                env=environment,
                 input=json.dumps(case["input"]),
                 capture_output=True,
                 encoding="utf-8",
@@ -22,7 +27,7 @@ def main(command):
                 check=True,
             )
             decision = json.loads(result.stdout)
-            expected = case["expected"]
+            expected = overrides.get(case["id"], case["expected"])
             # JSON numbers and booleans must stay distinct in every language.
             if (decision["mayContinue"] is not expected["mayContinue"]
                     or sorted(decision["failedChecks"]) != expected["failedChecks"]
@@ -32,10 +37,18 @@ def main(command):
             print(f"FAIL {case['id']}: {error}", file=sys.stderr)
             failures += 1
     total = len(suite["cases"])
-    print(f"{suite['profile']}: {total - failures}/{total} passed")
+    label = suite["profile"] if policy == "receipt-or-payment" else f"{suite['profile']} ({policy})"
+    print(f"{label}: {total - failures}/{total} passed")
     return int(failures > 0)
 
 
 if __name__ == "__main__":
-    args = sys.argv[1:]
-    sys.exit(main(args[1:] if args[:1] == ["--"] else args))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--policy", choices=("receipt-or-payment", "receipt-only"), default="receipt-or-payment")
+    parser.add_argument("--suite", choices=("original", "binding", "all"), default="original")
+    parser.add_argument("command", nargs=argparse.REMAINDER)
+    args = parser.parse_args()
+    command = args.command[1:] if args.command[:1] == ["--"] else args.command
+    files = {"original": "cases.json", "binding": "binding-cases.json"}
+    selected = files.values() if args.suite == "all" else [files[args.suite]]
+    sys.exit(max(main(command, args.policy, path) for path in selected))
