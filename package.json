@@ -25,12 +25,15 @@
     "conformance/post-capture-v1",
     "examples/post-capture.mjs",
     "examples/reconcile.mjs",
+    "examples/review-host.mjs",
+    "examples/stripe-sandbox.mjs",
+    "examples/stripe-recovery.mjs",
     "README.md",
     "LICENSE",
     "SECURITY.md"
   ],
   "scripts": {
-    "build": "node --check src/index.js && node --check src/sqlite.js && node --check src/sqlite-work.js && node --check src/sqlite-review.js && node --check examples/reconcile.mjs",
+    "build": "node --check src/index.js && node --check src/sqlite.js && node --check src/sqlite-work.js && node --check src/sqlite-review.js && node --check examples/reconcile.mjs && node --check examples/review-host.mjs && node --check examples/stripe-sandbox.mjs && node --check examples/stripe-recovery.mjs",
     "lint": "node --check src/index.js && node --check test/verification.test.js",
     "test": "node --test",
     "prepack": "npm run build && npm test"

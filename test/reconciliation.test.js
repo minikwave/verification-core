@@ -12,8 +12,11 @@ import { decideCapture } from "@minikwave/verification-core";
 const sqlite = process.getBuiltinModule?.("node:sqlite");
 const sqliteTest = sqlite?.DatabaseSync.prototype.setAuthorizer ? test : test.skip;
 const { openSqliteCaptureLedger: open } = sqlite ? await import("@minikwave/verification-core/sqlite") : {};
-const cli = fileURLToPath(new URL("../examples/reconcile.mjs", import.meta.resolve("@minikwave/verification-core")));
-const adapter = fileURLToPath(new URL("../fixtures/review-provider.mjs", import.meta.url));
+const cli = fileURLToPath(new URL("../fixtures/review-client.mjs", import.meta.url));
+const resolveOperator = token => ({
+  read: { operatorId: "operator", role: "reviewer" },
+  approve: { operatorId: "supervisor", role: "approver" },
+})[token];
 const deadline = () => ({ signal: AbortSignal.timeout(30000) });
 
 function record(id, status = "completed", attempt = 1) {
@@ -32,7 +35,7 @@ function setup(t) {
   const children = [];
   let time = 1000;
   const connect = (mode = "external") => {
-    const ledger = open(file, { workMode: mode, reviewAfterMs: 100, clock: () => time });
+    const ledger = open(file, { workMode: mode, reviewAfterMs: 100, clock: () => time, resolveOperator });
     connections.push(ledger);
     return ledger;
   };
@@ -88,7 +91,7 @@ for (const policy of ["receipt-or-payment", "receipt-only"]) {
     await once(provider, "listening");
     t.after(() => { provider.close(); provider.closeAllConnections(); });
     const env = {
-      ...process.env, REVIEW_ADAPTER: adapter, REVIEW_OPERATOR: "operator-A", REVIEW_AFTER_MS: "1",
+      ...process.env, TEST_OPERATOR: "operator-A",
       TEST_PROVIDER: "http://127.0.0.1:" + provider.address().port,
     };
     const killed = [];
@@ -105,9 +108,9 @@ for (const policy of ["receipt-or-payment", "receipt-only"]) {
       killed.push(child.pid);
     }
 
-    function launch(args, operator = env.REVIEW_OPERATOR) {
+    function launch(args, operator = env.TEST_OPERATOR) {
       const child = spawn(process.execPath, [cli, file, ...args], {
-        env: { ...env, REVIEW_OPERATOR: operator }, stdio: ["ignore", "pipe", "inherit"],
+        env: { ...env, TEST_OPERATOR: operator }, stdio: ["ignore", "pipe", "inherit"],
       });
       children.push(child);
       let output = "";
@@ -184,7 +187,8 @@ function admit(ledger, id = "order", nowMs = 1000) {
 }
 
 const pending = { execute: () => null, lookup: () => null, idempotency: "operationId" };
-const operator = { operatorId: "operator", attempt: 1 };
+const operator = { credential: "read", attempt: 1 };
+const approver = { credential: "approve", attempt: 1 };
 const negative = record("order", "not-processed");
 
 sqliteTest("age starts at admission or dispatch, survives restart and never resets on retry", async t => {
@@ -194,28 +198,28 @@ sqliteTest("age starts at admission or dispatch, survives restart and never rese
   assert.equal(admit(ledger).use, "first-use");
   assert.equal(admit(local, "local").use, "first-use");
   app.advance(99);
-  assert.deepEqual(ledger.overdueOperations(), []);
+  assert.deepEqual(ledger.overdueOperations("read"), []);
   app.advance(1);
-  assert.deepEqual(ledger.overdueOperations(), [{
+  assert.deepEqual(ledger.overdueOperations("read"), [{
     operationId: "order", mode: "external", phase: "ready", ageMs: 100,
     attempt: 0, bound: true, idempotent: false,
   }]);
-  assert.equal(local.overdueOperations()[0].operationId, "local");
+  assert.equal(local.overdueOperations("read")[0].operationId, "local");
   await ledger.runExternal("order", pending);
   app.advance(99);
   await assert.rejects(ledger.reconcileExternal("order", { ...operator, lookup: assert.fail }), /overdue/);
-  assert.deepEqual(ledger.overdueOperations(), []);
+  assert.deepEqual(ledger.overdueOperations("read"), []);
   app.advance(1);
   assert.equal(admit(ledger, "order", 1200).use, "retry");
   await ledger.runExternal("order", { execute: assert.fail, lookup: () => null });
   ledger.close();
   const next = app.connect();
-  assert.equal(next.overdueOperations()[0].ageMs, 100);
-  assert.equal(next.overdueOperations()[0].attempt, 1);
+  assert.equal(next.overdueOperations("read")[0].ageMs, 100);
+  assert.equal(next.overdueOperations("read")[0].attempt, 1);
   assert.throws(() => open(app.file, { reviewAfterMs: 0 }), /positive/);
   const outcome = await next.reconcileExternal("order", { ...operator, lookup: () => record("order", "failed") });
   assert.deepEqual(outcome.state, { status: "failed", code: "declined" });
-  assert.deepEqual(next.overdueOperations(), []);
+  assert.deepEqual(next.overdueOperations("read"), []);
   assert.deepEqual(next.pendingOperations(), []);
   assert.equal(admit(next).use, "retry");
 });
@@ -228,7 +232,7 @@ sqliteTest("unknown, pending, wrong evidence and stale approvals never permit a 
   app.advance(100);
   let sends = 0;
   const review = (lookup, reference = negative.reference) => ledger.reconcileExternal("order", {
-    ...operator, lookup, redeliver: { reference, executeOnce: () => { sends++; } },
+    ...approver, lookup, redeliver: { reference, executeOnce: () => { sends++; } },
   });
   for (const [reply, decision] of [
     [null, "unknown"], [record("order", "pending"), "pending"], [negative, "review-required"],
@@ -258,10 +262,10 @@ sqliteTest("a provider without an original idempotency guarantee can only be rec
   await ledger.runExternal("order", { ...pending, idempotency: undefined });
   app.advance(100);
   const review = await ledger.reconcileExternal("order", {
-    ...operator, lookup: () => negative, redeliver: { reference: negative.reference, executeOnce: assert.fail },
+    ...approver, lookup: () => negative, redeliver: { reference: negative.reference, executeOnce: assert.fail },
   });
   assert.equal(review.decision, "manual-review");
-  assert.equal(ledger.overdueOperations().length, 1);
+  assert.equal(ledger.overdueOperations("read").length, 1);
   assert.equal((await ledger.reconcileExternal("order", {
     ...operator, lookup: () => record("order"),
   })).decision, "completed");
@@ -276,7 +280,7 @@ sqliteTest("redelivery needs an atomic audit entry and a new attempt fences late
   app.advance(100);
   let sends = 0;
   const retry = {
-    ...operator, lookup: (_, n) => n === 1 ? negative : null,
+    ...approver, lookup: (_, n) => n === 1 ? negative : null,
     redeliver: { reference: negative.reference, executeOnce: () => { sends++; throw new Error("timeout"); } },
   };
   await ledger.reconcileExternal("order", { ...operator, lookup: () => negative });
@@ -286,7 +290,7 @@ sqliteTest("redelivery needs an atomic audit entry and a new attempt fences late
       WHEN NEW.decision = 'redeliver' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END`);
     await assert.rejects(ledger.reconcileExternal("order", retry), /audit unavailable/);
     assert.equal(sends, 0);
-    assert.equal(ledger.overdueOperations()[0].attempt, 1);
+    assert.equal(ledger.overdueOperations("read")[0].attempt, 1);
     admin.exec("DROP TRIGGER halt");
   } finally {
     admin.close();
@@ -295,14 +299,14 @@ sqliteTest("redelivery needs an atomic audit entry and a new attempt fences late
   assert.equal(sends, 1);
   late.resolve(record("order", "failed"));
   assert.equal((await first).status, "processing");
-  assert.deepEqual(ledger.reviewHistory("order").map(row => row.decision),
+  assert.deepEqual(ledger.reviewHistory("order", "read").map(row => row.decision),
     ["not-processed", "redeliver", "send-error", "unknown"]);
-  assert.deepEqual(ledger.overdueOperations(), []);
+  assert.deepEqual(ledger.overdueOperations("read"), []);
   app.advance(100);
-  assert.equal(ledger.overdueOperations()[0].attempt, 2);
+  assert.equal(ledger.overdueOperations("read")[0].attempt, 2);
   await assert.rejects(ledger.reconcileExternal("order", retry), /overdue/);
   const replay = { ...retry, attempt: 2, lookup: () => ({ ...negative, attempt: 2 }) };
-  await ledger.reconcileExternal("order", { ...replay, redeliver: undefined });
+  await ledger.reconcileExternal("order", { ...replay, credential: "read", redeliver: undefined });
   assert.equal((await ledger.reconcileExternal("order", replay)).decision, "review-required");
   assert.equal(sends, 1);
   assert.equal((await ledger.reconcileExternal("order", {
@@ -330,15 +334,15 @@ sqliteTest("a pre-upgrade dispatch of unknown age is visible, never retroactivel
     old.close();
   }
   const next = app.connect();
-  assert.deepEqual(next.overdueOperations(), [{
+  assert.deepEqual(next.overdueOperations("read"), [{
     operationId: "order", ageMs: null, phase: "dispatched", attempt: 1, mode: "external",
     bound: false, idempotent: false,
   }]);
   await assert.rejects(next.reconcileExternal("order", { ...operator, lookup: assert.fail }), /bound/);
   assert.equal(admit(next, "order", 1501).use, "rejected");
-  assert.equal(next.overdueOperations()[0].bound, false);
+  assert.equal(next.overdueOperations("read")[0].bound, false);
   assert.equal(admit(next).use, "retry");
-  assert.equal(next.overdueOperations()[0].bound, true);
+  assert.equal(next.overdueOperations("read")[0].bound, true);
   const response = await next.reconcileExternal("order", { ...operator, lookup: () => negative });
   assert.equal(response.decision, "manual-review");
 });
@@ -365,7 +369,7 @@ sqliteTest("a delayed original and a recovery use the same provider key even if 
       ? record(id, "completed", n) : negative;
     await ledger.reconcileExternal("order", { ...operator, lookup });
     const recovered = await ledger.reconcileExternal("order", {
-      ...operator, lookup,
+      ...approver, lookup,
       redeliver: {
         reference: negative.reference,
         async executeOnce(id) {

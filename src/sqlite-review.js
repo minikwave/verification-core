@@ -12,7 +12,7 @@ export function bindingHash(id, binding) {
 }
 
 export function createReviewStore(db, mode, transaction, getOperation, settle, {
-  clock = Date.now, reviewAfterMs = 900000,
+  clock = Date.now, reviewAfterMs = 900000, resolveOperator,
 }) {
   if (typeof clock !== "function" || !Number.isSafeInteger(reviewAfterMs) || reviewAfterMs <= 0) {
     throw new TypeError("Expected a clock function and a positive reviewAfterMs");
@@ -44,21 +44,43 @@ export function createReviewStore(db, mode, transaction, getOperation, settle, {
         reviewed_ms INTEGER NOT NULL,
         operator_id TEXT NOT NULL,
         decision TEXT NOT NULL,
-        reference TEXT
+        reference TEXT,
+        verified_role TEXT
       );
       CREATE INDEX IF NOT EXISTS capture_review_history ON capture_reviews(operation_id, seq);
       CREATE UNIQUE INDEX IF NOT EXISTS capture_review_once ON capture_reviews(operation_id, reference)
         WHERE decision = 'redeliver';
     `);
+    // Pre-authorization reviews remain visible but cannot authorize a send.
+    if (!db.prepare("PRAGMA table_info(capture_reviews)").all().some(c => c.name === "verified_role")) {
+      db.exec("ALTER TABLE capture_reviews ADD COLUMN verified_role TEXT");
+    }
   });
 
   const current = db.prepare("SELECT * FROM capture_work WHERE operation_id = ?");
   const log = db.prepare(`
-    INSERT INTO capture_reviews(operation_id, attempt, reviewed_ms, operator_id, decision, reference)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO capture_reviews(operation_id, attempt, reviewed_ms, operator_id, decision, reference, verified_role)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
 
-  function overdueOperations() {
+  // Only the trusted host resolves identities. Never trust operator names
+  // or roles supplied by the client. A resolver must run synchronously.
+  function requireRole(credential, role, previousId) {
+    let actor;
+    if (validText(credential) && typeof resolveOperator === "function") {
+      actor = resolveOperator(credential);
+    }
+    if (!validText(actor?.operatorId) || actor.role !== role ||
+        (previousId !== undefined && actor.operatorId !== previousId)) {
+      const error = new Error("Operator permission denied");
+      error.code = "ERR_REVIEW_FORBIDDEN";
+      throw error;
+    }
+    return actor.operatorId;
+  }
+
+  function overdueOperations(credential) {
+    requireRole(credential, "reviewer");
     if (!mode) throw new Error("A workMode is required");
     const time = now();
     return db.prepare(`
@@ -73,17 +95,20 @@ export function createReviewStore(db, mode, transaction, getOperation, settle, {
     }));
   }
 
-  function reviewHistory(id) {
+  function reviewHistory(id, credential) {
+    requireRole(credential, "reviewer");
     return db.prepare(`
-      SELECT attempt, reviewed_ms AS reviewedAtMs, operator_id AS operatorId, decision, reference
+      SELECT attempt, reviewed_ms AS reviewedAtMs, operator_id AS operatorId, verified_role AS role, decision, reference
       FROM capture_reviews WHERE operation_id = ? ORDER BY seq
     `).all(id).map(row => ({ ...row }));
   }
 
   // Operator input selects a job and an attempt. Only the application's
   // authenticated adapter supplies evidence. No I/O runs under the writer lock.
-  async function reconcileExternal(id, { operatorId, attempt, lookup, redeliver }) {
-    if (mode !== "external" || !validText(id) || !validText(operatorId)
+  async function reconcileExternal(id, { credential, attempt, lookup, redeliver }) {
+    const role = redeliver === undefined ? "reviewer" : "approver";
+    const operatorId = requireRole(credential, role);
+    if (mode !== "external" || !validText(id)
         || !Number.isSafeInteger(attempt) || attempt < 1 || typeof lookup !== "function"
         || (redeliver !== undefined && (!validText(redeliver?.reference)
           || typeof redeliver.executeOnce !== "function"))) {
@@ -108,10 +133,13 @@ export function createReviewStore(db, mode, transaction, getOperation, settle, {
         lookupFailed = true;
       }
       return transaction(() => {
+        // A grant can be revoked while waiting for the provider. Recheck
+        // before persisting a decision or reserving any new delivery.
+        requireRole(credential, role, operatorId);
         const row = current.get(id);
         const ref = validText(reply?.reference) ? reply.reference : null;
         const record = decision => {
-          if (log.run(id, expected, now(), operatorId, decision, ref).changes !== 1) {
+          if (log.run(id, expected, now(), operatorId, decision, ref, role).changes !== 1) {
             throw new Error("Review was not persisted");
           }
           return { decision, reference: ref, state: getOperation(id) };
@@ -129,18 +157,19 @@ export function createReviewStore(db, mode, transaction, getOperation, settle, {
         if (reply.status === "pending") return record("pending");
         if (reply.status !== "not-processed" || reply.attempt !== expected) return record("mismatch");
         if (!row.idempotent) return record("manual-review");
-        if (!allowSend) return record("not-processed");
+        if (!allowSend) return record(role === "reviewer" ? "not-processed" : "review-required");
 
         // Require a prior preview and a fresh confirmation of exactly the
         // same provider record. Reserve a new attempt before any network send.
         const preview = db.prepare(`
-          SELECT decision, reference FROM capture_reviews WHERE operation_id = ?
+          SELECT decision, reference, operator_id, verified_role FROM capture_reviews WHERE operation_id = ?
             AND attempt = ? ORDER BY seq DESC LIMIT 1
         `).get(id, expected);
         const used = db.prepare(`
           SELECT 1 FROM capture_reviews WHERE operation_id = ? AND reference = ? AND decision = 'redeliver'
         `).get(id, ref);
-        if (used || reference !== ref || preview?.decision !== "not-processed" || preview.reference !== ref) {
+        if (used || reference !== ref || preview?.decision !== "not-processed" ||
+            preview.reference !== ref || preview.verified_role !== "reviewer" || preview.operator_id === operatorId) {
           return record("review-required");
         }
         const update = db.prepare(`
@@ -156,11 +185,12 @@ export function createReviewStore(db, mode, transaction, getOperation, settle, {
     if (check.decision !== "redeliver") return check;
     // Even a timeout might mean the provider committed. Only settle from
     // a fresh independent lookup, never from the send callback's return value.
+    requireRole(credential, "approver", operatorId);
     try {
       await executeOnce(id, attempt + 1);
     } catch {
       transaction(() => {
-        log.run(id, attempt + 1, now(), operatorId, "send-error", reference);
+        log.run(id, attempt + 1, now(), operatorId, "send-error", reference, role);
       });
     }
     return inspect(attempt + 1, false);

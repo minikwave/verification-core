@@ -35,8 +35,12 @@ export interface OverdueOperation {
 }
 export type ProviderRecord = ExternalBinding & { operationId: string; reference: string } &
   (WorkOutcome | { status: "pending" } | { status: "not-processed"; attempt: number });
-export interface ReviewRequest {
+export interface ReviewOperator {
   operatorId: string;
+  role: "reviewer" | "approver";
+}
+export interface ReviewRequest {
+  credential: string;
   attempt: number;
   lookup(id: string, attempt: number): ProviderRecord | null | Promise<ProviderRecord | null>;
   redeliver?: {
@@ -49,6 +53,7 @@ export type ReviewDecision = "completed" | "failed" | "unknown" | "pending" | "n
 export interface ReviewEntry {
   attempt: number;
   reviewedAtMs: number;
+  role: ReviewOperator["role"] | null;
   operatorId: string;
   decision: ReviewDecision | "redeliver" | "send-error";
   reference: string | null;
@@ -56,8 +61,8 @@ export interface ReviewEntry {
 export interface SqliteCaptureLedger extends CaptureLedger {
   getOperation(operationId: string): WorkState | { status: "untracked" } | null;
   pendingOperations(): string[];
-  overdueOperations(): OverdueOperation[];
-  reviewHistory(operationId: string): ReviewEntry[];
+  overdueOperations(credential: string): OverdueOperation[];
+  reviewHistory(operationId: string, credential: string): ReviewEntry[];
   reconcileExternal(operationId: string, review: ReviewRequest): Promise<{
     decision: ReviewDecision; reference: string | null; state: WorkState;
   }>;
@@ -69,5 +74,12 @@ export interface SqliteCaptureLedger extends CaptureLedger {
 /** One file per trusted scope. Set workMode before the first admission to track work. */
 export declare function openSqliteCaptureLedger(
   filename: string,
-  options?: { busyTimeoutMs?: number; workMode?: WorkMode; reviewAfterMs?: number; clock?: () => number },
+  options?: {
+    busyTimeoutMs?: number;
+    workMode?: WorkMode;
+    reviewAfterMs?: number;
+    clock?: () => number;
+    /** Required for operator access. A missing or unknown identity is denied. */
+    resolveOperator?: (credential: string) => ReviewOperator | null | undefined;
+  },
 ): SqliteCaptureLedger;
