@@ -21,9 +21,12 @@ cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
 node --test "$consumer"/test/*.test.mjs
 # Run the TypeScript reference outside node_modules.
 kit="$consumer/conformance/post-capture-v1"
+python3 test/conformance_report.py
 for policy in receipt-or-payment receipt-only; do
-  python3 "$kit/check.py" --suite all --policy "$policy" -- node "$package/examples/post-capture.mjs"
-  python3 "$kit/check.py" --suite all --policy "$policy" -- node "$kit/reference-cli.mjs"
+  python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/installed-$policy.json" -- node "$package/examples/post-capture.mjs"
+  python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/reference-$policy.json" -- node "$kit/reference-cli.mjs"
+  cmp "$consumer/installed-$policy.json" "$consumer/reference-$policy.json"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["total"]==d["passed"]==52 and d["failed"]==0; print("REPORT PASS", d["policy"], d["passed"], "cases, installed = TypeScript")' "$consumer/installed-$policy.json"
 done
 
 # Use real local sign-ins with synthetic payments. Never run --stripe here.
