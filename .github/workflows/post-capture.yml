@@ -37,14 +37,19 @@ jobs:
           cp test/sqlite.test.js "$consumer/test/sqlite.test.mjs"
           cp test/recovery.test.js "$consumer/test/recovery.test.mjs"
           cp test/reconciliation.test.js "$consumer/test/reconciliation.test.mjs"
+          cp test/session-approval.test.js "$consumer/test/session-approval.test.mjs"
           cp test/permissions.test.js "$consumer/test/permissions.test.mjs"
           cp fixtures/review-client.mjs fixtures/review-dispatch.mjs fixtures/review-provider.mjs "$consumer/fixtures/"
           cp fixtures/recovery-server.mjs fixtures/sqlite-worker.mjs "$consumer/fixtures/"
           cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
-          node --test "$consumer/test/sqlite.test.mjs" "$consumer/test/recovery.test.mjs" "$consumer/test/reconciliation.test.mjs" "$consumer/test/permissions.test.mjs"
+          node --test "$consumer/test/sqlite.test.mjs" "$consumer/test/recovery.test.mjs" "$consumer/test/reconciliation.test.mjs" "$consumer/test/permissions.test.mjs" "$consumer/test/session-approval.test.mjs"
           # Node strips TypeScript only outside node_modules.
           kit="$consumer/conformance/post-capture-v1"
           for policy in receipt-or-payment receipt-only; do
             python3 "$kit/check.py" --suite all --policy "$policy" -- node "$package/examples/post-capture.mjs"
             python3 "$kit/check.py" --suite all --policy "$policy" -- node "$kit/reference-cli.mjs"
           done
+      - name: Verify Better Auth sessions with a local payment fixture
+        run: |
+          npm ci --prefix examples/identity --ignore-scripts --no-audit --no-fund
+          node examples/identity/verify.mjs

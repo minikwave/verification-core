@@ -87,10 +87,11 @@ export function stripeSandbox({ key, scope, onRequest = () => {} }) {
       fingerprint: JSON.stringify(["stripe-test-manual", scope, id, transactionId, currency, amountMinor]),
     });
   }
-  async function executeOnce(id) {
+  async function executeOnce(id, attempt, authorizeSend) {
     const state = await inspect(id);
     if (state.captured) return;
     if (!state.eligible) throw new Error("Capture window closed");
+    authorizeSend?.();
     await call(path(id) + "/capture", { amount_to_capture: String(amount) }, "vc-capture-v2-" + id);
   }
   async function audit(id) {

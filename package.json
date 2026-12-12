@@ -28,12 +28,17 @@
     "examples/review-host.mjs",
     "examples/stripe-sandbox.mjs",
     "examples/stripe-recovery.mjs",
+    "examples/identity/directory.mjs",
+    "examples/identity/verify.mjs",
+    "examples/identity/package.json",
+    "examples/identity/package-lock.json",
+    "examples/identity/README.md",
     "README.md",
     "LICENSE",
     "SECURITY.md"
   ],
   "scripts": {
-    "build": "node --check src/index.js && node --check src/sqlite.js && node --check src/sqlite-work.js && node --check src/sqlite-review.js && node --check examples/reconcile.mjs && node --check examples/review-host.mjs && node --check examples/stripe-sandbox.mjs && node --check examples/stripe-recovery.mjs",
+    "build": "node --check src/index.js && node --check src/sqlite.js && node --check src/sqlite-work.js && node --check src/sqlite-review.js && node --check examples/reconcile.mjs && node --check examples/review-host.mjs && node --check examples/stripe-sandbox.mjs && node --check examples/stripe-recovery.mjs && node --check src/sqlite-approval.js && node --check examples/identity/directory.mjs && node --check examples/identity/verify.mjs",
     "lint": "node --check src/index.js && node --check test/verification.test.js",
     "test": "node --test",
     "prepack": "npm run build && npm test"
