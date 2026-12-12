@@ -1,0 +1,36 @@
+#!/bin/sh
+# Railway's build fails at the first unsuccessful check. No external payment requests.
+set -eu
+node -e "require('node:assert')(require('node:sqlite').DatabaseSync.prototype.setAuthorizer)"
+node --version
+npm run build
+npm run lint
+npm test
+
+consumer=$(mktemp -d)
+trap 'rm -rf "$consumer"' EXIT
+archive=$(npm pack --ignore-scripts --silent --pack-destination "$consumer")
+npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "$consumer/$archive"
+package="$consumer/node_modules/@minikwave/verification-core"
+mkdir -p "$consumer/test" "$consumer/fixtures" "$consumer/conformance"
+for suite in sqlite recovery reconciliation permissions session-approval; do
+  cp "test/$suite.test.js" "$consumer/test/$suite.test.mjs"
+done
+cp fixtures/*.mjs "$consumer/fixtures/"
+cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
+node --test "$consumer"/test/*.test.mjs
+# Run the TypeScript reference outside node_modules.
+kit="$consumer/conformance/post-capture-v1"
+for policy in receipt-or-payment receipt-only; do
+  python3 "$kit/check.py" --suite all --policy "$policy" -- node "$package/examples/post-capture.mjs"
+  python3 "$kit/check.py" --suite all --policy "$policy" -- node "$kit/reference-cli.mjs"
+done
+
+# Use real local sign-ins with synthetic payments. Never run --stripe here.
+node examples/identity/verify.mjs > "$consumer/auth.json"
+node -e 'const a = require(process.argv[1])
+  require("node:assert").deepStrictEqual(
+    [a.provider, a.identity, a.cases.length, a.captures, a.duplicates, a.missing],
+    ["synthetic", "Better Auth", 5, 5, 0, 0])
+  console.log("Better Auth scenarios passed:", a.cases.map(c => c.scenario).join(", "))' "$consumer/auth.json"
+echo "verification-core checks passed"

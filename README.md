@@ -282,6 +282,10 @@ Examples are synthetic and provider-neutral. OpenAI Agents SDK, Claude Agent SDK
 
 ## Development
 
+Railway runs [the verification suite](scripts/check.sh) during the [Docker build](Dockerfile.railway). It tests the checkout, installs a packed copy offline, compares both evidence policies against the TypeScript reference, then signs users into Better Auth with a synthetic payment provider. The final image prints the passing commit and exits. This job needs no public domain, payment credentials, persistent database or GitHub Actions. The separate Stripe sandbox command remains opt-in.
+
+To reproduce the Railway build with Docker, run `docker build --no-cache --progress=plain -f Dockerfile.railway .` from the checkout root.
+
 `npm run build` performs a JavaScript syntax check; `npm test` runs Node's built-in test runner. TypeScript declarations are provided for consumers. Contributions welcome. Maintainer: Minik Kim / Blockwave Labs.
 
 MIT license.

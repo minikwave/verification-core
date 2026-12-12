@@ -1,0 +1,17 @@
+*
+!package.json
+!README.md
+!SECURITY.md
+!LICENSE
+!src/
+!examples/
+!fixtures/
+!test/
+!conformance/
+!scripts/
+**/node_modules
+**/__pycache__
+**/.env*
+**/*.sqlite*
+**/*.db
+**/*.tgz
