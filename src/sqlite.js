@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { createWorkStore, validateId } from "./sqlite-work.js";
 
 // Acquire the writer lock before inspecting ownership. A second process
 // must see the first process's committed decision before it can claim.
@@ -16,12 +17,16 @@ function transaction(db, run) {
   }
 }
 
-export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000 } = {}) {
+export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMode } = {}) {
   if (typeof filename !== "string" || !filename.trim() || filename.includes("\0") || filename === ":memory:") {
     throw new TypeError("A persistent SQLite file path is required");
   }
   if (!Number.isInteger(busyTimeoutMs) || busyTimeoutMs < 0 || busyTimeoutMs > 2147483647) {
     throw new RangeError("busyTimeoutMs must be an integer from 0 through 2147483647");
+  }
+
+  if (workMode !== undefined && workMode !== "local" && workMode !== "external") {
+    throw new TypeError("workMode must be local or external");
   }
 
   const db = new DatabaseSync(filename);
@@ -42,6 +47,7 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000 } = {})
       ) WITHOUT ROWID;
     `));
 
+    const work = createWorkStore(db, workMode, run => transaction(db, run));
     const ownedElsewhere = db.prepare(
       "SELECT 1 FROM capture_evidence WHERE evidence_id = ? AND operation_id <> ?"
     );
@@ -55,8 +61,12 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000 } = {})
 
     let closed = false;
     return {
+      ...work.api,
       claim({ operationId, evidenceIds, fingerprint }) {
         if (closed) throw new Error("SQLite capture ledger is closed");
+        // SQLite text keys must round-trip through the startup recovery scan.
+        validateId(operationId);
+        for (const id of evidenceIds) validateId(id);
         const digest = createHash("sha256").update(fingerprint).digest("hex");
         return transaction(db, () => {
           if (evidenceIds.some(id => ownedElsewhere.get(id, operationId))) return "duplicateEvidence";
@@ -64,6 +74,7 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000 } = {})
           if (previous) return previous.fingerprint_sha256 === digest ? "retry" : "retryConflict";
           reserveOperation.run(operationId, digest);
           for (const id of evidenceIds) reserveEvidence.run(id, operationId);
+          work.register(operationId);
           return "first-use";
         });
       },
