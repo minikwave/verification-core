@@ -7,6 +7,20 @@ import subprocess
 import sys
 
 
+def matches(actual, expected):
+    if not isinstance(actual, dict):
+        return False
+    if "attempts" in expected:
+        attempts = actual.get("attempts")
+        return (isinstance(attempts, list) and len(attempts) == len(expected["attempts"])
+                and all(matches(a, e) for a, e in zip(attempts, expected["attempts"])))
+    # JSON numbers and booleans must stay distinct in every language.
+    return (actual.get("mayContinue") is expected["mayContinue"]
+            and isinstance(actual.get("failedChecks"), list)
+            and sorted(actual["failedChecks"]) == expected["failedChecks"]
+            and ("use" not in expected or actual.get("use") == expected["use"]))
+
+
 def main(command, policy="receipt-or-payment", suite_file="cases.json"):
     if not command:
         print("Usage: python check.py [--suite SUITE] [--policy POLICY] -- COMMAND [ARG ...]", file=sys.stderr)
@@ -28,10 +42,7 @@ def main(command, policy="receipt-or-payment", suite_file="cases.json"):
             )
             decision = json.loads(result.stdout)
             expected = overrides.get(case["id"], case["expected"])
-            # JSON numbers and booleans must stay distinct in every language.
-            if (decision["mayContinue"] is not expected["mayContinue"]
-                    or sorted(decision["failedChecks"]) != expected["failedChecks"]
-                    or not isinstance(decision["failedChecks"], list)):
+            if not matches(decision, expected):
                 raise ValueError(f"expected {expected!r}, got {decision!r}")
         except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError) as error:
             print(f"FAIL {case['id']}: {error}", file=sys.stderr)
@@ -45,10 +56,10 @@ def main(command, policy="receipt-or-payment", suite_file="cases.json"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy", choices=("receipt-or-payment", "receipt-only"), default="receipt-or-payment")
-    parser.add_argument("--suite", choices=("original", "binding", "all"), default="original")
+    parser.add_argument("--suite", choices=("original", "binding", "reuse", "all"), default="original")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
-    files = {"original": "cases.json", "binding": "binding-cases.json"}
+    files = {"original": "cases.json", "binding": "binding-cases.json", "reuse": "reuse-cases.json"}
     selected = files.values() if args.suite == "all" else [files[args.suite]]
     sys.exit(max(main(command, args.policy, path) for path in selected))

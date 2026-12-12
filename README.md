@@ -58,7 +58,35 @@ Both policies require a receipt and check the transaction ID and currency on **e
 
 The default `receipt-or-payment` policy accepts the payment amount only when the receipt's amount and alias are absent or null. `receipt-only` checks payment identity but ignores its amount. A conflicting amount on the receipt fails either policy, including a conflicting zero. An unknown policy throws a `RangeError`.
 
-The [post-capture kit](conformance/post-capture-v1/README.md) covers 16 original inputs and 16 transaction and currency cases. Legacy inputs with no identity fields anywhere retain the v1 contract, which assumes the caller already verified transaction and currency. Supply `expectedTransactionId` to require these fields even if the provider omits them entirely.
+The [post-capture kit](conformance/post-capture-v1/README.md) covers 16 original inputs, 16 identity cases and 20 sequences of evidence use. Legacy inputs with no identity fields anywhere retain the v1 contract, which assumes the caller already verified transaction and currency. Supply `expectedTransactionId` to require these fields even if the provider omits them entirely.
+
+## Is this a retry or another use of the same receipt?
+
+Keep a ledger across attempts. Pass the same application operation ID through an ordinary retry. Use a trusted clock and a maximum age chosen by your application. Authenticate every evidence ID and its issue time.
+
+```js
+import { createCaptureLedger, decideCapture } from "@minikwave/verification-core";
+
+const ledger = createCaptureLedger();
+const capture = {
+  expectedTransactionId: "cap-A", expectedAmountMinor: "200",
+  receipt: {
+    transactionId: "cap-A", amountMinor: "200", currency: "USD",
+    evidenceId: "provider:receipt-8", issuedAtMs: 1000,
+  },
+};
+const check = (operationId, nowMs) => decideCapture(capture, "USD", "receipt-only", {
+  operationId, nowMs, maxAgeMs: 100, ledger,
+});
+check("order-1", 1050); // first-use
+check("order-1", 1100); // retry, return the saved outcome
+check("order-2", 1100); // rejected, duplicateEvidence
+check("order-1", 1101); // rejected, staleEvidence
+```
+
+Branch on `use` before performing work. Both `first-use` and `retry` have `mayContinue: true`. Only `first-use` can start new work. For `retry`, return or resume the existing operation. A claim records admission and does not prove downstream completion.
+
+The built-in ledger lives in one process until discarded. Share a durable, atomic claim implementation across workers and restarts when necessary. Keep operation outcomes in your application. The [evidence-use contract](conformance/post-capture-v1/README.md#evidence-use-and-retries) describes the checks and storage requirements.
 
 ## Evidence and trust boundaries
 

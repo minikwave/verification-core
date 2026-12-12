@@ -1,0 +1,232 @@
+{
+  "profile": "post-capture-reuse-v1",
+  "currency": "USD",
+  "cases": [
+    {
+      "id": "fresh-and-normal-retry",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1070,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1099,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":true,"failedChecks":[],"use":"retry"},
+        {"mayContinue":true,"failedChecks":[],"use":"retry"}
+      ]}
+    },
+    {
+      "id": "another-operation",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"other","nowMs":1070,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1070,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["duplicateEvidence"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"retry"}
+      ]}
+    },
+    {
+      "id": "max-age-inclusive",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1100,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1101,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":true,"failedChecks":[],"use":"retry"},
+        {"mayContinue":false,"failedChecks":["staleEvidence"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "expired-before-duplicate",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"other","nowMs":1101,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["staleEvidence"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "expired-first-presentation",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1101,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["staleEvidence"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "future-then-issued",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":999,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1000,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["futureEvidence"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"}
+      ]}
+    },
+    {
+      "id": "same-key-different-receipt",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1050,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r2","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"other","nowMs":1060,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r2","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["retryConflict"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"}
+      ]}
+    },
+    {
+      "id": "retry-changed-amount",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1070,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"201","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"201","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["retryConflict"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "retry-rebound-transaction",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1070,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-2","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-2","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["retryConflict"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "retry-redated-evidence",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1070,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1060}}},
+        {"operationId":"original","nowMs":1101,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["retryConflict"],"use":"rejected"},
+        {"mayContinue":false,"failedChecks":["staleEvidence"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "validation-failure-does-not-reserve",
+      "input": {"attempts": [
+        {"operationId":"other","nowMs":1010,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"201","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["amount"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"}
+      ]}
+    },
+    {
+      "id": "payment-reuse-is-atomic",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000},"payment":{"evidenceId":"p1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"other","nowMs":1070,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r2","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000},"payment":{"evidenceId":"p1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"other","nowMs":1080,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r2","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["duplicateEvidence"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"}
+      ]}
+    },
+    {
+      "id": "expired-extra-payment",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000},"payment":{"evidenceId":"p1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":939}}},
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["staleEvidence"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"}
+      ]}
+    },
+    {
+      "id": "fallback-retry-and-reuse",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","issuedAtMs":1000},"payment":{"evidenceId":"p1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1050,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","issuedAtMs":1000},"payment":{"evidenceId":"p1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"other","nowMs":1060,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000},"payment":{"evidenceId":"p1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":true,"failedChecks":[],"use":"retry"},
+        {"mayContinue":false,"failedChecks":["duplicateEvidence"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "stale-fallback",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1100,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","issuedAtMs":1000},"payment":{"evidenceId":"p1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":999}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["staleEvidence"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "missing-id",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":" ","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["evidenceId"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "missing-time",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200"}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["issuedAtMs"],"use":"rejected"}
+      ]}
+    },
+    {
+      "id": "repeated-id-in-one-claim",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000},"payment":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["evidenceId"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"}
+      ]}
+    },
+    {
+      "id": "invalid-age-window",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1040,"maxAgeMs":-1,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1040,"maxAgeMs":100,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":false,"failedChecks":["useContext"],"use":"rejected"},
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"}
+      ]}
+    },
+    {
+      "id": "zero-age-window",
+      "input": {"attempts": [
+        {"operationId":"original","nowMs":1000,"maxAgeMs":0,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}},
+        {"operationId":"original","nowMs":1001,"maxAgeMs":0,"capture":{"expectedTransactionId":"cap-1","expectedAmountMinor":"200","receipt":{"evidenceId":"r1","transactionId":"cap-1","currency":"USD","amountMinor":"200","issuedAtMs":1000}}}
+      ]},
+      "expected": {"attempts": [
+        {"mayContinue":true,"failedChecks":[],"use":"first-use"},
+        {"mayContinue":false,"failedChecks":["staleEvidence"],"use":"rejected"}
+      ]}
+    }
+  ]
+}
