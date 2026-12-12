@@ -89,3 +89,13 @@ python3 conformance/post-capture-v1/check.py --suite all --policy receipt-or-pay
 ```
 
 Replace the adapter following `--` with a trusted local executable. The command runs once per case with the caller's environment. Use an isolated environment with synthetic data. Each report contains the selected policy, runner and fixture hashes, counts and case IDs. Status values are `pass`, `mismatch`, `invalid_response`, `adapter_error` and `timeout`. Decisions, adapter arguments, logs and environment variables are excluded. The runner returns 0 on agreement, 1 for case failures, and 2 for usage or output path errors. Existing files are never replaced.
+
+## Reviewing both policies without running contributor code
+
+From a trusted checkout or installed archive, use the standard library to check two reports from the same fixture revision. Pass receipt-only first.
+
+```sh
+python3 -B conformance/post-capture-v1/review_pair.py strict.json supplemental.json
+```
+
+Exit 0 means both complete reports declare all cases passing. Exit 1 gives the failing policy, profile, case ID and category in JSON. Exit 2 rejects missing, malformed, reordered or incompatible inputs without a partial success report. The command does not load the contributor's adapter. It validates report consistency against the local runner and fixture digests. A report alone cannot establish who produced it or whether the adapter ran. Independently rerun trusted code before relying on the results.
