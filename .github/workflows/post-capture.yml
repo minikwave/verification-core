@@ -22,6 +22,7 @@ jobs:
           package-manager-cache: false
       - name: Check the package
         run: |
+          node -e "require('node:assert')(require('node:sqlite').DatabaseSync.prototype.setAuthorizer)"
           npm run build
           npm run lint
           npm test
@@ -34,9 +35,10 @@ jobs:
           # Exercise the public SQLite subpath from the installed package.
           mkdir -p "$consumer/test" "$consumer/fixtures" "$consumer/conformance"
           cp test/sqlite.test.js "$consumer/test/sqlite.test.mjs"
-          cp fixtures/sqlite-worker.mjs "$consumer/fixtures/"
+          cp test/recovery.test.js "$consumer/test/recovery.test.mjs"
+          cp fixtures/recovery-server.mjs fixtures/sqlite-worker.mjs "$consumer/fixtures/"
           cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
-          node --test "$consumer/test/sqlite.test.mjs"
+          node --test "$consumer/test/sqlite.test.mjs" "$consumer/test/recovery.test.mjs"
           # Node strips TypeScript only outside node_modules.
           kit="$consumer/conformance/post-capture-v1"
           for policy in receipt-or-payment receipt-only; do
