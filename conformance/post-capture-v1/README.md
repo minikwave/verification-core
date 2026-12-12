@@ -99,3 +99,17 @@ python3 -B conformance/post-capture-v1/review_pair.py strict.json supplemental.j
 ```
 
 Exit 0 means both complete reports declare all cases passing. Exit 1 gives the failing policy, profile, case ID and category in JSON. Exit 2 rejects missing, malformed, reordered or incompatible inputs without a partial success report. The command does not load the contributor's adapter. It validates report consistency against the local runner and fixture digests. A report alone cannot establish who produced it or whether the adapter ran. Independently rerun trusted code before relying on the results.
+
+## Replaying one failure
+
+Use a trusted local adapter and synthetic fixtures. The report can select a case. It cannot supply an executable or replace the local fixture input. Adapter processes inherit the caller's environment, so use an isolated environment without credentials. To inspect reports without launching an adapter, use `review_pair.py` instead.
+
+```sh
+kit=conformance/post-capture-v1
+python3 -B "$kit/replay_case.py" --policy receipt-only --case payment-fallback -- python3 "$kit/adapter.py"
+python3 -B "$kit/replay_case.py" --policy receipt-only --from-report failing-strict.json -- python3 "$kit/adapter.py"
+```
+
+The second command picks the first failure in local suite order after validating the entire report. You can also pass an ID from a later failure with `--case`. A reuse case keeps its full sequence of attempts in one invocation. Exit 0 means this one case passed, 1 means it failed and 2 means no suitable case could be selected or prepared. A clean report has no failure to replay. No partial conformance report is written.
+
+For a regression example, see `test/replay_case.py`. It demonstrates a permissive fallback under the stricter policy and rechecks the same case with the correct policy. Rerun both complete policies before submitting a change.

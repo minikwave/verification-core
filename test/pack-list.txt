@@ -10,6 +10,7 @@ package/conformance/post-capture-v1/compare_reports.py
 package/conformance/post-capture-v1/policy-overrides.json
 package/conformance/post-capture-v1/reference-cli.mjs
 package/conformance/post-capture-v1/reference.mts
+package/conformance/post-capture-v1/replay_case.py
 package/conformance/post-capture-v1/reuse-cases.json
 package/conformance/post-capture-v1/review_pair.py
 package/examples/identity/README.md

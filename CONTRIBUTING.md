@@ -52,3 +52,7 @@ It cannot prove who ran an adapter, authenticate an execution or rule out a fabr
 ## First adapter contribution
 
 Choose a runtime you already use. Follow the [two-policy instructions](conformance/post-capture-v1/README.md) and run all three suites. Include the runtime version, the fixture revision and two sanitized reports with your change. For a regression, isolate one synthetic case and add a failing test before the fix. Maintainers can run `review_pair.py` against the two reports without running an unfamiliar adapter. Do not attach credentials, transaction data or provider logs.
+
+### Isolate a failing decision
+
+Use `replay_case.py --policy receipt-only --case payment-fallback -- <trusted-adapter>` from the conformance directory, or select the first failure using `--from-report`. The regression in `test/replay_case.py` covers a receipt-only implementation accidentally accepting a separate payment record. Include the case ID, policy, runtime and revision in a bug report. A one-case pass is diagnostic only.
