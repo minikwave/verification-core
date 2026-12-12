@@ -36,9 +36,11 @@ jobs:
           mkdir -p "$consumer/test" "$consumer/fixtures" "$consumer/conformance"
           cp test/sqlite.test.js "$consumer/test/sqlite.test.mjs"
           cp test/recovery.test.js "$consumer/test/recovery.test.mjs"
+          cp test/reconciliation.test.js "$consumer/test/reconciliation.test.mjs"
+          cp fixtures/review-dispatch.mjs fixtures/review-provider.mjs "$consumer/fixtures/"
           cp fixtures/recovery-server.mjs fixtures/sqlite-worker.mjs "$consumer/fixtures/"
           cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
-          node --test "$consumer/test/sqlite.test.mjs" "$consumer/test/recovery.test.mjs"
+          node --test "$consumer/test/sqlite.test.mjs" "$consumer/test/recovery.test.mjs" "$consumer/test/reconciliation.test.mjs"
           # Node strips TypeScript only outside node_modules.
           kit="$consumer/conformance/post-capture-v1"
           for policy in receipt-or-payment receipt-only; do

@@ -168,7 +168,65 @@ The runner commits the dispatch marker before invoking `execute` and holds no da
 
 The application owns startup scans, scheduling, authorization and the durable mapping from operation IDs to original orders. Never rebuild a job from unverified retry input. Persist only small, non-sensitive JSON results or references. The IDs, outcomes and database backups need the same protection as application data. A restored stale backup can lose deduplication history.
 
-Run `node --test test/sqlite.test.js test/recovery.test.js` on a supported Node.js 24 checkout. The tests race separate workers and kill HTTP servers at seven checkpoints per policy. The [evidence-use contract](conformance/post-capture-v1/README.md#evidence-use-and-retries) covers the underlying checks.
+#### Review overdue work
+
+`ledger.overdueOperations()` lists processing jobs by age for the current mode. The default threshold is 15 minutes. Set `reviewAfterMs` to a positive integer on each worker and use the same value in the operator CLI. The optional `clock` returns trusted Unix milliseconds. The timer starts on admission and restarts on a new dispatch reservation. Ordinary retries, lookups and reviews never reset it. The application schedules scans and alerts. Age alone never authorizes a send.
+
+| Observation | Operator action |
+| --- | --- |
+| Ready | Run the original application job with its existing ID. |
+| Dispatched | Look up the authoritative provider record. |
+| Completed or failed | Return the stored outcome. Failure is terminal. |
+| Pending, unavailable, missing or mismatched | Keep on the queue. Investigate and check again. |
+| Confirmed not processed | Preview the record and consider a single same-key redelivery if the original provider contract permits it. |
+
+Enable operator redelivery **on the first dispatch** only for a provider that atomically deduplicates the same operation ID across every attempt for the entire recovery window. Use the same trusted scope, key and immutable application payload. Disable the redelivery adapter if that guarantee expires. A late original and a recovery can reach the provider together. Without provider deduplication the library cannot guarantee one effect. Standard `runExternal` retries always remain lookup-only.
+
+```js
+// Call after admission through decideCapture. Both callbacks return a final
+// outcome with operationId, transactionId, currency and amountMinor, or null.
+await jobs.runExternal(id, {
+  idempotency: "operationId",
+  execute: key => provider.submitOnce(key),
+  lookup: key => provider.findResult(key),
+});
+
+const review = { operatorId: user.id, attempt: selected.attempt, lookup: adapter.lookup };
+const preview = await jobs.reconcileExternal(id, review);
+// Show the decision and provider reference. Run the following only after
+// the operator explicitly approves this exact negative record.
+if (preview.decision === "not-processed" && approvedReference === preview.reference) {
+  await jobs.reconcileExternal(id, {
+    ...review, redeliver: { reference: approvedReference, executeOnce: adapter.executeOnce },
+  });
+}
+```
+
+The trusted adapter's `lookup(id, attempt)` must authenticate the provider record. Return `null` when unknown. Otherwise supply an opaque `reference`, `operationId`, `transactionId`, `currency`, string `amountMinor` and one of the following.
+
+- `status: "completed"` with a JSON `result` or `status: "failed"` with a definitive failure `code`.
+- `status: "pending"` while the provider is processing.
+- `status: "not-processed"` with the specific numeric `attempt` only for authoritative confirmation of non-execution. A timeout, an empty search or HTTP 404 is insufficient. Never copy expected values into an unverified response to make it match.
+
+The ledger compares the provider fields with the original capture using a stored digest. For a redelivery it rechecks the provider, preview reference and attempt, then records a new attempt and audit event together **before** calling `executeOnce(id, attempt)`. The second parameter is for correlation only. Always use the original ID as the idempotency key. A fresh lookup determines the outcome, even if the send times out. Interrupted recoveries return to the queue. A new attempt requires a new negative reference. Competing operators cannot reserve the same attempt twice. An old reply cannot overwrite a newer attempt.
+
+##### Operator CLI
+
+Run the bundled [CLI](examples/reconcile.mjs) on a trusted host with the existing external ledger file. The deployment must authenticate operators, restrict database access and set `REVIEW_OPERATOR` and `REVIEW_ADAPTER` to a trusted operator identity and an approved local ESM module path. The module exports `lookup` and optionally `executeOnce` as described above. The CLI imports this module as code. Do not take its path or operator identity from untrusted input. Set `REVIEW_AFTER_MS` to override the threshold.
+
+```sh
+node examples/reconcile.mjs orders.sqlite list
+node examples/reconcile.mjs orders.sqlite check order-1 1
+node examples/reconcile.mjs orders.sqlite history order-1
+# Only after reviewing an explicit not-processed decision and its reference
+node examples/reconcile.mjs orders.sqlite redeliver order-1 1 provider-confirmation-42
+```
+
+For an installed copy use `node_modules/@minikwave/verification-core/examples/reconcile.mjs`. Check and redeliver return exit code 0 for confirmed completion, 2 for other decisions and 1 on command errors. The JSON result includes the decision and current state. `reviewHistory(id)` stores operator, timestamp, attempt, decision and provider reference. Use opaque identifiers. Audit rows live in the same SQLite file and require database access controls.
+
+Upgrade workers together. Previously dispatched rows have unknown age (`null`) and appear immediately. Rows without a binding require manual investigation or a fresh, valid retry matching the entire original fingerprint before the new comparison can run. Expired evidence still fails. Earlier dispatches cannot acquire a retroactive redelivery guarantee.
+
+Run `node --test test/sqlite.test.js test/recovery.test.js test/reconciliation.test.js` on a supported Node.js 24 checkout. The tests race workers, kill HTTP servers at seven checkpoints per policy and exercise the operator CLI against an independent loopback provider. The [evidence-use contract](conformance/post-capture-v1/README.md#evidence-use-and-retries) covers the underlying checks.
 
 ## Evidence and trust boundaries
 
