@@ -11,15 +11,56 @@ export type WorkState = WorkOutcome
 export interface LocalTransaction {
   run(statement: string, ...parameters: (string | number | bigint | null | Uint8Array)[]): number | bigint;
 }
-export type ExternalReply = (WorkOutcome & { operationId: string }) | null;
+export type ExternalReply = (WorkOutcome & { operationId: string } & Partial<ExternalBinding>) | null;
+export interface ExternalBinding {
+  transactionId: string;
+  currency: string;
+  amountMinor: string;
+}
 export interface ExternalWork {
+  /** Declare only if the provider deduplicates the original and all future sends by operation ID. */
+  idempotency?: "operationId";
   execute(operationId: string): ExternalReply | Promise<ExternalReply>;
   lookup(operationId: string): ExternalReply | Promise<ExternalReply>;
 }
 
+export interface OverdueOperation {
+  operationId: string;
+  mode: WorkMode;
+  phase: "ready" | "dispatched";
+  ageMs: number | null;
+  attempt: number;
+  bound: boolean;
+  idempotent: boolean;
+}
+export type ProviderRecord = ExternalBinding & { operationId: string; reference: string } &
+  (WorkOutcome | { status: "pending" } | { status: "not-processed"; attempt: number });
+export interface ReviewRequest {
+  operatorId: string;
+  attempt: number;
+  lookup(id: string, attempt: number): ProviderRecord | null | Promise<ProviderRecord | null>;
+  redeliver?: {
+    reference: string;
+    executeOnce(id: string, attempt: number): void | Promise<void>;
+  };
+}
+export type ReviewDecision = "completed" | "failed" | "unknown" | "pending" | "not-processed"
+  | "mismatch" | "manual-review" | "review-required" | "lookup-error" | "superseded";
+export interface ReviewEntry {
+  attempt: number;
+  reviewedAtMs: number;
+  operatorId: string;
+  decision: ReviewDecision | "redeliver" | "send-error";
+  reference: string | null;
+}
 export interface SqliteCaptureLedger extends CaptureLedger {
   getOperation(operationId: string): WorkState | { status: "untracked" } | null;
   pendingOperations(): string[];
+  overdueOperations(): OverdueOperation[];
+  reviewHistory(operationId: string): ReviewEntry[];
+  reconcileExternal(operationId: string, review: ReviewRequest): Promise<{
+    decision: ReviewDecision; reference: string | null; state: WorkState;
+  }>;
   runLocal(operationId: string, handler: (tx: LocalTransaction) => JsonValue): WorkOutcome;
   runExternal(operationId: string, work: ExternalWork): Promise<WorkState>;
   close(): void;
@@ -28,5 +69,5 @@ export interface SqliteCaptureLedger extends CaptureLedger {
 /** One file per trusted scope. Set workMode before the first admission to track work. */
 export declare function openSqliteCaptureLedger(
   filename: string,
-  options?: { busyTimeoutMs?: number; workMode?: WorkMode },
+  options?: { busyTimeoutMs?: number; workMode?: WorkMode; reviewAfterMs?: number; clock?: () => number },
 ): SqliteCaptureLedger;

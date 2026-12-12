@@ -17,7 +17,7 @@ function transaction(db, run) {
   }
 }
 
-export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMode } = {}) {
+export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMode, clock, reviewAfterMs } = {}) {
   if (typeof filename !== "string" || !filename.trim() || filename.includes("\0") || filename === ":memory:") {
     throw new TypeError("A persistent SQLite file path is required");
   }
@@ -47,7 +47,7 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMo
       ) WITHOUT ROWID;
     `));
 
-    const work = createWorkStore(db, workMode, run => transaction(db, run));
+    const work = createWorkStore(db, workMode, run => transaction(db, run), { clock, reviewAfterMs });
     const ownedElsewhere = db.prepare(
       "SELECT 1 FROM capture_evidence WHERE evidence_id = ? AND operation_id <> ?"
     );
@@ -62,7 +62,7 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMo
     let closed = false;
     return {
       ...work.api,
-      claim({ operationId, evidenceIds, fingerprint }) {
+      claim({ operationId, evidenceIds, fingerprint, binding }) {
         if (closed) throw new Error("SQLite capture ledger is closed");
         // SQLite text keys must round-trip through the startup recovery scan.
         validateId(operationId);
@@ -71,10 +71,14 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMo
         return transaction(db, () => {
           if (evidenceIds.some(id => ownedElsewhere.get(id, operationId))) return "duplicateEvidence";
           const previous = lookup.get(operationId);
-          if (previous) return previous.fingerprint_sha256 === digest ? "retry" : "retryConflict";
+          if (previous) {
+            if (previous.fingerprint_sha256 !== digest) return "retryConflict";
+            work.bindLegacy(operationId, binding);
+            return "retry";
+          }
           reserveOperation.run(operationId, digest);
           for (const id of evidenceIds) reserveEvidence.run(id, operationId);
-          work.register(operationId);
+          work.register(operationId, binding);
           return "first-use";
         });
       },

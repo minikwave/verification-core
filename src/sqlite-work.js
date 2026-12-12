@@ -1,3 +1,4 @@
+import { bindingHash, createReviewStore } from "./sqlite-review.js";
 import { constants as sql } from "node:sqlite";
 
 export function validateId(id) {
@@ -51,7 +52,7 @@ function localResult(db, handler) {
   return { status: "completed", result };
 }
 
-export function createWorkStore(db, mode, transaction) {
+export function createWorkStore(db, mode, transaction, options) {
   if (mode === "local" && typeof db.setAuthorizer !== "function") {
     throw new Error("Local work requires node:sqlite with setAuthorizer");
   }
@@ -118,15 +119,30 @@ export function createWorkStore(db, mode, transaction) {
     return getOperation(id);
   }
 
+  const review = createReviewStore(db, mode, transaction, getOperation, settle, options);
+
   return {
-    register(id) {
+    bindLegacy(id, binding) {
+      // Called only after full request fingerprint equality on a verified retry.
+      if (mode === "external" && binding) {
+        db.prepare(`
+          UPDATE capture_work SET binding_sha256 = ?
+          WHERE operation_id = ? AND mode = 'external' AND status = 'processing' AND binding_sha256 IS NULL
+        `).run(bindingHash(id, binding), id);
+      }
+    },
+    register(id, binding) {
       // Opt in at admission. Old claims may already have produced effects.
       if (mode) {
-        const insert = db.prepare("INSERT INTO capture_work(operation_id, mode, status) VALUES (?, ?, 'processing')");
-        requireChange(insert.run(id, mode));
+        const insert = db.prepare(`
+          INSERT INTO capture_work(operation_id, mode, status, since_ms, binding_sha256)
+          VALUES (?, ?, 'processing', ?, ?)
+        `);
+        requireChange(insert.run(id, mode, review.now(), bindingHash(id, binding)));
       }
     },
     api: {
+      ...review.api,
       getOperation,
       pendingOperations() {
         if (!mode) throw new Error("A workMode is required");
@@ -143,17 +159,23 @@ export function createWorkStore(db, mode, transaction) {
           return settle(id, localResult(db, handler));
         });
       },
-      async runExternal(id, { execute, lookup }) {
+      async runExternal(id, { execute, lookup, idempotency }) {
         if (typeof execute !== "function" || typeof lookup !== "function") {
           throw new TypeError("Both execute and lookup are required");
         }
-        const state = transaction(() => {
-          const current = requireWork(id, "external");
-          if (current.phase === "ready") {
-            const mark = db.prepare("UPDATE capture_work SET dispatched = 1 WHERE operation_id = ?");
-            requireChange(mark.run(id));
+        const { state, dispatch } = transaction(() => {
+          const state = requireWork(id, "external");
+          if (state.phase === "ready") {
+            if (idempotency === "operationId" && !review.read(id).binding_sha256) {
+              throw new Error("Idempotent dispatch requires a verified capture binding");
+            }
+            const mark = db.prepare(`
+              UPDATE capture_work SET dispatched = 1, since_ms = ?, attempt = 1, idempotent = ?
+              WHERE operation_id = ?
+            `);
+            requireChange(mark.run(review.now(), idempotency === "operationId" ? 1 : 0, id));
           }
-          return current;
+          return { state, dispatch: review.read(id) };
         });
         if (state.status !== "processing") return state;
         // Never hold a SQLite lock across I/O. Even a timeout or crash just
@@ -163,7 +185,11 @@ export function createWorkStore(db, mode, transaction) {
         if (reply.operationId !== id) throw new Error("External operation ID mismatch");
         return transaction(() => {
           const current = requireWork(id, "external");
-          return current.status === "processing" ? settle(id, reply) : current;
+          if (current.status !== "processing" || review.read(id).attempt !== dispatch.attempt) return current;
+          if (dispatch.idempotent && (!dispatch.binding_sha256 || bindingHash(id, reply) !== dispatch.binding_sha256)) {
+            throw new Error("External capture binding mismatch");
+          }
+          return settle(id, reply);
         });
       },
     },

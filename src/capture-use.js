@@ -55,7 +55,8 @@ export function checkCaptureUse(input, currency, policy, records, context, faile
   ]);
   let use;
   try {
-    use = ledger.claim({ operationId, evidenceIds, fingerprint });
+    const binding = { transactionId: input.expectedTransactionId, amountMinor: input.expectedAmountMinor, currency };
+    use = ledger.claim({ operationId, evidenceIds, fingerprint, binding });
   } catch {
     return reject(["ledger"]);
   }

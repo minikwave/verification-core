@@ -39,6 +39,7 @@ export interface CaptureClaim {
   operationId: string;
   evidenceIds: string[];
   fingerprint: string;
+  binding?: { transactionId: string; amountMinor: string; currency: string };
 }
 
 export interface CaptureLedger {
