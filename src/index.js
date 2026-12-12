@@ -1,3 +1,6 @@
+import { checkCaptureUse } from "./capture-use.js";
+export { createCaptureLedger } from "./capture-use.js";
+
 function nonempty(v){return typeof v==="string"&&v.trim().length>0}
 
 function own(o,k){return o!==null&&typeof o==="object"&&Object.prototype.hasOwnProperty.call(o,k)}
@@ -60,7 +63,7 @@ function exactAmountCheck(id, key, expected) {
   return evidenceCheck(id, key, value => validAmount(value) && value.amountMinor === amountMinor && value.currency === currency);
 }
 
-function decideCapture(input, currency, policy = "receipt-or-payment") {
+function decideCapture(input, currency, policy = "receipt-or-payment", context) {
   if (policy !== "receipt-or-payment" && policy !== "receipt-only") {
     throw new RangeError("Expected receipt-or-payment or receipt-only");
   }
@@ -69,13 +72,14 @@ function decideCapture(input, currency, policy = "receipt-or-payment") {
   const amount = receipt?.amountMinor ?? receipt?.capturedAmountMinor
     ?? (policy === "receipt-or-payment" ? payment?.amountMinor : undefined);
   const records = [receipt, payment].filter(record => record != null);
+  const checkUse = context !== undefined || records.some(record => own(record, "evidenceId") || own(record, "issuedAtMs"));
   const checks = [
     evidenceCheck("receipt", "receipt", value => value != null && typeof value === "object" && !Array.isArray(value)),
     evidenceCheck("amount", "amount", value => value === expectedAmountMinor),
   ];
 
   // Only fully unlabelled v1 inputs use the caller's existing binding guarantee.
-  if (own(input, "expectedTransactionId") || records.some(record => own(record, "transactionId") || own(record, "currency"))) {
+  if (checkUse || own(input, "expectedTransactionId") || records.some(record => own(record, "transactionId") || own(record, "currency"))) {
     checks.push(
       evidenceCheck("transactionId", "records", items =>
         nonempty(expectedTransactionId) && items.every(item => own(item, "transactionId") && item.transactionId === expectedTransactionId)),
@@ -90,6 +94,7 @@ function decideCapture(input, currency, policy = "receipt-or-payment") {
     evidence: { receipt, amount, records },
   });
   const failedChecks = decision.checks.filter(check => check.status !== "PASS").map(check => check.id).sort();
+  if (checkUse) return checkCaptureUse(input, currency, policy, records, context, failedChecks);
   return { mayContinue: decision.mayContinue, failedChecks };
 }
 

@@ -26,9 +26,20 @@ Both policies require a receipt. Read `receipt.amountMinor` first, then `receipt
 
 The result is `{ mayContinue, failedChecks }`. Report every failed check once. The first two rows above are the only two expected results that differ across the original 16 inputs. Only the first changes whether processing may continue. The default allows six cases and holds ten. The receipt-only policy allows five and holds eleven.
 
+## Evidence use and retries
+
+Provide a trusted fourth argument `{ operationId, nowMs, maxAgeMs, ledger }` to the package or reference. Each authenticated receipt and optional payment must include a distinct nonblank `evidenceId`, a nonnegative integer `issuedAtMs`, transaction ID and currency. Scope IDs by issuer and tenant. Current time and issue time are Unix milliseconds. All times and durations must be safe integers. The example's 100 ms window is synthetic.
+
+- Passing the context or either use field activates these checks. Missing context fails with `useContext`. Inputs that have none of these fields keep their original response shape and rely on caller-managed replay handling.
+- Check all supplied records under either policy. Accept ages from zero through `maxAgeMs` inclusive. An older record fails `staleEvidence`, a future timestamp fails `futureEvidence`, and malformed or missing issue times fail `issuedAtMs`. Missing or repeated IDs in one attempt fail `evidenceId`.
+- A failed check stops before claiming any evidence. This gives expiry priority even if a prior operation already used the record. Successful retries never extend the window.
+- A fresh claim returns `use: "first-use"`. An identical request under the same operation ID returns `use: "retry"`. Both permit continuation. For a retry, reuse the existing outcome or follow its pending state. A changed request under an existing operation key fails `retryConflict`. Another operation claiming any previously used ID fails `duplicateEvidence`. Rejections return `use: "rejected"` and `mayContinue: false`.
+
+The built-in `createCaptureLedger()` stores claims in memory. Preserve one instance per trusted scope and retain claims for the entire retry and freshness horizon. For local persistence, use `openSqliteCaptureLedger(filename)` from `@minikwave/verification-core/sqlite` on Node.js 24. Each worker opens the same file and closes its own connection on shutdown. The `busyTimeoutMs` option bounds the synchronous lock wait. A custom storage adapter implements synchronous `ledger.claim({ operationId, evidenceIds, fingerprint })`. Atomically check ownership of every evidence ID, compare the operation's fingerprint if present, then reserve all IDs and the operation together on first use. Return `duplicateEvidence`, `retryConflict`, `retry` or `first-use` respectively. A thrown error or unknown status fails with `ledger`. The fingerprint includes transaction, currency, expected amount, policy, ordered evidence IDs and issue times, and the checked amount fields. Evaluation time is excluded. Persist the operation result independently and coordinate it with the claim.
+
 ## Choose a suite
 
-The default `--suite original` replays the original 16 cases. `--suite binding` adds a separate set of 16 cases including wrong IDs and currencies on receipts, fallback payments and extra payments. Three cases pass with supplemental amounts enabled and two pass under receipt-only. `--suite all` runs both and reports each separately. A failure in either suite makes the command fail.
+The default `--suite original` replays the original 16 cases. `--suite binding` adds a separate set of 16 cases including wrong IDs and currencies on receipts, fallback payments and extra payments. Three cases pass with supplemental amounts enabled and two pass under receipt-only. `--suite reuse` runs 20 scenarios containing 43 attempts. `--suite all` runs all three suites and fails on any mismatch.
 
 ## Run the package or the TypeScript reference
 
@@ -64,4 +75,6 @@ python conformance/post-capture-v1/check.py --suite all --policy receipt-only --
 
 The runner starts the adapter once per case with `VERIFICATION_CORE_CAPTURE_POLICY` set to the selected policy. It sends only the input object to standard input. Select the policy in trusted configuration and pass it to your tool separately from the evidence. A tool with a fixed policy can ignore the environment variable and run against that policy's expectations. Write one JSON decision to standard output and diagnostics to standard error. A mismatch, invalid response, process error or timeout exits the runner with status 1. An invalid policy exits with status 2.
 
-For other runners, read `cases.json` and `binding-cases.json` as separate corpora. For each ID, use the result from `policy-overrides.json` under the selected policy when present, or the original `expected` otherwise. The order of failed checks is immaterial. All examples are synthetic USD captures.
+The reuse protocol sends one object with an ordered `attempts` array per scenario. Create a fresh ledger at the start of the scenario and share it between its attempts. Return an `attempts` array of decisions in order. Each must include `use`, `mayContinue` and `failedChecks`.
+
+For other runners, read `cases.json`, `binding-cases.json` and `reuse-cases.json` as separate corpora. For each ID, use the result from `policy-overrides.json` under the selected policy when present, or the original `expected` otherwise. The order of failed checks is immaterial. All examples are synthetic USD captures.

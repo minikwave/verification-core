@@ -5,6 +5,8 @@
     "payment-fallback": {"mayContinue":false,"failedChecks":["amount"]},
     "bound-fallback": {"mayContinue":false,"failedChecks":["amount"]},
     "fallback-wrong-transaction": {"mayContinue":false,"failedChecks":["amount","transactionId"]},
-    "fallback-wrong-currency": {"mayContinue":false,"failedChecks":["amount","currency"]}
+    "fallback-wrong-currency": {"mayContinue":false,"failedChecks":["amount","currency"]},
+    "fallback-retry-and-reuse": {"attempts":[{"mayContinue":false,"failedChecks":["amount"],"use":"rejected"},{"mayContinue":false,"failedChecks":["amount"],"use":"rejected"},{"mayContinue":true,"failedChecks":[],"use":"first-use"}]},
+    "stale-fallback": {"attempts":[{"mayContinue":false,"failedChecks":["amount","staleEvidence"],"use":"rejected"}]}
   }
 }

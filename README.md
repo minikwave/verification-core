@@ -58,7 +58,61 @@ Both policies require a receipt and check the transaction ID and currency on **e
 
 The default `receipt-or-payment` policy accepts the payment amount only when the receipt's amount and alias are absent or null. `receipt-only` checks payment identity but ignores its amount. A conflicting amount on the receipt fails either policy, including a conflicting zero. An unknown policy throws a `RangeError`.
 
-The [post-capture kit](conformance/post-capture-v1/README.md) covers 16 original inputs and 16 transaction and currency cases. Legacy inputs with no identity fields anywhere retain the v1 contract, which assumes the caller already verified transaction and currency. Supply `expectedTransactionId` to require these fields even if the provider omits them entirely.
+The [post-capture kit](conformance/post-capture-v1/README.md) covers 16 original inputs, 16 identity cases and 20 sequences of evidence use. Legacy inputs with no identity fields anywhere retain the v1 contract, which assumes the caller already verified transaction and currency. Supply `expectedTransactionId` to require these fields even if the provider omits them entirely.
+
+## Is this a retry or another use of the same receipt?
+
+Keep a ledger across attempts. Pass the same application operation ID through an ordinary retry. Use a trusted clock and a maximum age chosen by your application. Authenticate every evidence ID and its issue time.
+
+```js
+import { createCaptureLedger, decideCapture } from "@minikwave/verification-core";
+
+const ledger = createCaptureLedger();
+const capture = {
+  expectedTransactionId: "cap-A", expectedAmountMinor: "200",
+  receipt: {
+    transactionId: "cap-A", amountMinor: "200", currency: "USD",
+    evidenceId: "provider:receipt-8", issuedAtMs: 1000,
+  },
+};
+const check = (operationId, nowMs) => decideCapture(capture, "USD", "receipt-only", {
+  operationId, nowMs, maxAgeMs: 100, ledger,
+});
+check("order-1", 1050); // first-use
+check("order-1", 1100); // retry, return the saved outcome
+check("order-2", 1100); // rejected, duplicateEvidence
+check("order-1", 1101); // rejected, staleEvidence
+```
+
+Branch on `use` before performing work. Both `first-use` and `retry` have `mayContinue: true`. Only `first-use` can start new work. For `retry`, return or resume the existing operation. A claim records admission and does not prove downstream completion.
+
+### Share a SQLite ledger across processes
+
+Use Node.js 24 with the built-in `node:sqlite` module for the optional SQLite adapter. Keep one connection per worker and open the same file on local persistent storage. The main import and in-memory ledger still work on Node.js 20+.
+
+```js
+import { decideCapture } from "@minikwave/verification-core";
+import { openSqliteCaptureLedger } from "@minikwave/verification-core/sqlite";
+
+// Use the authenticated capture from the example above.
+const ledger = openSqliteCaptureLedger("./claims.sqlite", { busyTimeoutMs: 5000 });
+try {
+  const decision = decideCapture(capture, "USD", "receipt-only", {
+    operationId: "order-1", nowMs: 1050, maxAgeMs: 100, ledger,
+  });
+  console.log(decision.use, decision.failedChecks);
+} finally {
+  ledger.close();
+}
+```
+
+The first run returns `first-use`. Reopening the same file with the same valid request returns `retry`. Another operation using that receipt gets `duplicateEvidence`. Freshness checks still apply on every attempt. The example uses a fixed clock for reproducibility.
+
+Each claim obtains SQLite's write lock before checking ownership and commits the operation and its evidence IDs together. The file stores operation and evidence IDs and a SHA-256 digest of the request fingerprint. Use one file per trusted scope, or namespace every ID. Data remains until explicitly removed. The synchronous lock wait defaults to 5 seconds. A failed claim yields a `ledger` failure. Opening an unavailable database throws.
+
+Keep the downstream result and recovery state in your application. After a crash, a retry can represent an unfinished operation. Resume or return its stored result using the same idempotency key. The [evidence-use contract](conformance/post-capture-v1/README.md#evidence-use-and-retries) describes the checks and storage requirements.
+
+Run `node --test test/sqlite.test.js` from a checkout on Node.js 24 to replay both policies, force a partial write failure, race eight processes, terminate the workers and check the reopened file in a fresh process.
 
 ## Evidence and trust boundaries
 

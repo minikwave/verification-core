@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { decideCapture } from "@minikwave/verification-core";
+import { createCaptureLedger, decideCapture } from "@minikwave/verification-core";
 import { decideCapture as example } from "../examples/post-capture.mjs";
 
 function fixture(name) {
@@ -66,4 +66,60 @@ test("a trusted transaction ID requires identity even if the provider omits all 
   for (const policy of ["receipt-only", "receipt-or-payment"]) {
     assert.deepEqual(decideCapture(input, "USD", policy), { mayContinue: false, failedChecks: ["currency", "transactionId"] });
   }
+});
+
+for (const { id, input, expected } of fixture("reuse-cases.json").cases) {
+  for (const policy of ["receipt-or-payment", "receipt-only"]) {
+    test(`${policy}: ${id}`, () => {
+      const ledger = createCaptureLedger();
+      const attempts = input.attempts.map(({ capture, operationId, nowMs, maxAgeMs }) =>
+        decideCapture(capture, "USD", policy, { operationId, nowMs, maxAgeMs, ledger }));
+      assert.deepEqual({ attempts }, overrides[policy][id] ?? expected);
+    });
+  }
+}
+
+const capture = {
+  expectedTransactionId: "cap-1", expectedAmountMinor: "200",
+  receipt: { transactionId: "cap-1", currency: "USD", amountMinor: "200", evidenceId: "r1", issuedAtMs: 1000 },
+};
+
+test("reuse metadata requires a complete trusted context", () => {
+  assert.deepEqual(decideCapture(capture, "USD"), { mayContinue: false, failedChecks: ["useContext"], use: "rejected" });
+  const ledger = createCaptureLedger();
+  const context = { operationId: "order", nowMs: 1000, maxAgeMs: 100, ledger };
+  for (const invalid of [{ nowMs: NaN }, { maxAgeMs: 0.5 }, { operationId: " " }, { ledger: null }]) {
+    const decision = decideCapture(capture, "USD", "receipt-only", { ...context, ...invalid });
+    assert.deepEqual(decision.failedChecks, ["useContext"]);
+  }
+  assert.equal(decideCapture(capture, "USD", "receipt-only", context).use, "first-use");
+});
+
+test("ledger failures and unknown claim results never allow continuation", () => {
+  for (const claim of [() => { throw new Error("unavailable"); }, () => undefined, () => true]) {
+    const context = { operationId: "order", nowMs: 1000, maxAgeMs: 100, ledger: { claim } };
+    const decision = decideCapture(capture, "USD", "receipt-only", context);
+    assert.deepEqual(decision, { mayContinue: false, failedChecks: ["ledger"], use: "rejected" });
+  }
+});
+
+test("retries recheck the policy, amount, currency and time before reusing an outcome", () => {
+  const context = { operationId: "order", nowMs: 1000, maxAgeMs: 100, ledger: createCaptureLedger() };
+  const check = (input, policy = "receipt-only") => decideCapture(input, "USD", policy, context);
+  assert.equal(check(capture).use, "first-use");
+  assert.deepEqual(check(capture, "receipt-or-payment").failedChecks, ["retryConflict"]);
+  assert.deepEqual(check({ ...capture, receipt: { ...capture.receipt, currency: "KRW" } }).failedChecks, ["currency"]);
+  assert.deepEqual(check({ ...capture, expectedAmountMinor: "201" }).failedChecks, ["amount"]);
+  assert.equal(check(capture).use, "retry");
+  context.nowMs = 1101;
+  assert.deepEqual(check(capture).failedChecks, ["staleEvidence"]);
+});
+
+test("the same operation cannot switch amount sources on retry", () => {
+  const context = { operationId: "order", nowMs: 1000, maxAgeMs: 100, ledger: createCaptureLedger() };
+  const payment = { ...capture.receipt, evidenceId: "p1" };
+  const input = { ...capture, payment };
+  assert.equal(decideCapture(input, "USD", "receipt-or-payment", context).use, "first-use");
+  const revised = { ...input, receipt: { ...input.receipt, amountMinor: null } };
+  assert.deepEqual(decideCapture(revised, "USD", "receipt-or-payment", context).failedChecks, ["retryConflict"]);
 });
