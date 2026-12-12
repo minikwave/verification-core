@@ -31,9 +31,14 @@ jobs:
           consumer=$(mktemp -d)
           npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "$PWD/$archive"
           package="$consumer/node_modules/@minikwave/verification-core"
+          # Exercise the public SQLite subpath from the installed package.
+          mkdir -p "$consumer/test" "$consumer/fixtures" "$consumer/conformance"
+          cp test/sqlite.test.js "$consumer/test/sqlite.test.mjs"
+          cp fixtures/sqlite-worker.mjs "$consumer/fixtures/"
+          cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
+          node --test "$consumer/test/sqlite.test.mjs"
           # Node strips TypeScript only outside node_modules.
-          kit="$consumer/post-capture-v1"
-          cp -R "$package/conformance/post-capture-v1" "$kit"
+          kit="$consumer/conformance/post-capture-v1"
           for policy in receipt-or-payment receipt-only; do
             python3 "$kit/check.py" --suite all --policy "$policy" -- node "$package/examples/post-capture.mjs"
             python3 "$kit/check.py" --suite all --policy "$policy" -- node "$kit/reference-cli.mjs"

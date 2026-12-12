@@ -14,6 +14,10 @@
     ".": {
       "types": "./src/index.d.ts",
       "import": "./src/index.js"
+    },
+    "./sqlite": {
+      "types": "./src/sqlite.d.ts",
+      "import": "./src/sqlite.js"
     }
   },
   "files": [
@@ -25,7 +29,7 @@
     "SECURITY.md"
   ],
   "scripts": {
-    "build": "node --check src/index.js",
+    "build": "node --check src/index.js && node --check src/sqlite.js",
     "lint": "node --check src/index.js && node --check test/verification.test.js",
     "test": "node --test",
     "prepack": "npm run build && npm test"
