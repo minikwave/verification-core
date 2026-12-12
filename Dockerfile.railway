@@ -3,6 +3,7 @@ WORKDIR /check
 RUN command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*)
 COPY examples/identity/package*.json ./examples/identity/
 RUN npm ci --prefix examples/identity --ignore-scripts --no-audit --no-fund
+RUN npm install -g typescript@5.9.3 --ignore-scripts --no-audit --no-fund
 COPY . .
 # Invalidate the test layer for every new commit, even a documentation change.
 ARG RAILWAY_GIT_COMMIT_SHA
