@@ -48,3 +48,7 @@ passing. Exit 1 lists mismatching fixture IDs and fixed error codes. Exit 2 mean
 or a report, digest or policy is incompatible. Regenerate partial reports. The checker handles
 strict v1 reports up to 128 KiB. It checks consistency with the local runner and fixture bytes.
 It cannot prove who ran an adapter, authenticate an execution or rule out a fabricated report.
+
+## First adapter contribution
+
+Choose a runtime you already use. Follow the [two-policy instructions](conformance/post-capture-v1/README.md) and run all three suites. Include the runtime version, the fixture revision and two sanitized reports with your change. For a regression, isolate one synthetic case and add a failing test before the fix. Maintainers can run `review_pair.py` against the two reports without running an unfamiliar adapter. Do not attach credentials, transaction data or provider logs.

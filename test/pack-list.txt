@@ -11,6 +11,7 @@ package/conformance/post-capture-v1/policy-overrides.json
 package/conformance/post-capture-v1/reference-cli.mjs
 package/conformance/post-capture-v1/reference.mts
 package/conformance/post-capture-v1/reuse-cases.json
+package/conformance/post-capture-v1/review_pair.py
 package/examples/identity/README.md
 package/examples/identity/directory.mjs
 package/examples/identity/package-lock.json

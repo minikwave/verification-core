@@ -47,6 +47,12 @@ for policy in receipt-or-payment receipt-only; do
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["total"]==d["passed"]==52 and d["failed"]==0; print("REPORT PASS", d["policy"], d["passed"], "cases, installed = TypeScript = Python")' "$consumer/installed-$policy.json"
 done
 
+python3 -B test/review_pair.py "$kit" "$consumer/installed-receipt-only.json" "$consumer/installed-receipt-or-payment.json"
+for adapter in reference python; do
+  python3 -B "$kit/review_pair.py" "$consumer/$adapter-receipt-only.json" "$consumer/$adapter-receipt-or-payment.json" > "$consumer/$adapter-pair.json"
+done
+cmp "$consumer/reference-pair.json" "$consumer/python-pair.json"
+
 # Use real local sign-ins with synthetic payments. Never run --stripe here.
 node examples/identity/verify.mjs > "$consumer/auth.json"
 node -e 'const a = require(process.argv[1])
