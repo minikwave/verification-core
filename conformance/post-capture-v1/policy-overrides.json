@@ -1,7 +1,10 @@
 {
   "receipt-or-payment": {},
   "receipt-only": {
-    "payment-alone": {"mayContinue": false, "failedChecks": ["amount", "receipt"]},
-    "payment-fallback": {"mayContinue": false, "failedChecks": ["amount"]}
+    "payment-alone": {"mayContinue":false,"failedChecks":["amount","receipt"]},
+    "payment-fallback": {"mayContinue":false,"failedChecks":["amount"]},
+    "bound-fallback": {"mayContinue":false,"failedChecks":["amount"]},
+    "fallback-wrong-transaction": {"mayContinue":false,"failedChecks":["amount","transactionId"]},
+    "fallback-wrong-currency": {"mayContinue":false,"failedChecks":["amount","currency"]}
   }
 }

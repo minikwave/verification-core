@@ -45,28 +45,49 @@ function evidenceCheck(id,key,validate){
   return {id,required:true,validate:({evidence})=>own(evidence,key)?validate(evidence[key]):false};
 }
 
-function exactAmountCheck(id,key,expected){
-  const valid=v=>typeof v?.amountMinor==="string"&&/^(0|[1-9]\d*)$/.test(v.amountMinor)&&typeof v.currency==="string"&&/^[A-Z]{3,12}$/.test(v.currency);
-  if(!valid(expected)) throw new TypeError("Expected amount must be a canonical integer string and currency");
-  const amount=expected.amountMinor,currency=expected.currency;
-  return evidenceCheck(id,key,v=>valid(v)&&v.amountMinor===amount&&v.currency===currency);
+function validAmount(value) {
+  return typeof value?.amountMinor === "string" && /^(0|[1-9]\d*)$/.test(value.amountMinor)
+    && typeof value.currency === "string" && /^[A-Z]{3,12}$/.test(value.currency);
 }
 
-// The caller has already bound the evidence to one operation and currency.
+function requireExpectedAmount(expected) {
+  if (!validAmount(expected)) throw new TypeError("Expected amount must be a canonical integer string and currency");
+}
+
+function exactAmountCheck(id, key, expected) {
+  requireExpectedAmount(expected);
+  const { amountMinor, currency } = expected;
+  return evidenceCheck(id, key, value => validAmount(value) && value.amountMinor === amountMinor && value.currency === currency);
+}
+
 function decideCapture(input, currency, policy = "receipt-or-payment") {
   if (policy !== "receipt-or-payment" && policy !== "receipt-only") {
     throw new RangeError("Expected receipt-or-payment or receipt-only");
   }
-  const amountMinor = input.receipt?.amountMinor
-    ?? input.receipt?.capturedAmountMinor
-    ?? (policy === "receipt-or-payment" ? input.payment?.amountMinor : undefined);
+  const { expectedAmountMinor, expectedTransactionId, receipt, payment } = input;
+  requireExpectedAmount({ amountMinor: expectedAmountMinor, currency });
+  const amount = receipt?.amountMinor ?? receipt?.capturedAmountMinor
+    ?? (policy === "receipt-or-payment" ? payment?.amountMinor : undefined);
+  const records = [receipt, payment].filter(record => record != null);
+  const checks = [
+    evidenceCheck("receipt", "receipt", value => value != null && typeof value === "object" && !Array.isArray(value)),
+    evidenceCheck("amount", "amount", value => value === expectedAmountMinor),
+  ];
+
+  // Only fully unlabelled v1 inputs use the caller's existing binding guarantee.
+  if (own(input, "expectedTransactionId") || records.some(record => own(record, "transactionId") || own(record, "currency"))) {
+    checks.push(
+      evidenceCheck("transactionId", "records", items =>
+        nonempty(expectedTransactionId) && items.every(item => own(item, "transactionId") && item.transactionId === expectedTransactionId)),
+      evidenceCheck("currency", "records", items =>
+        items.every(item => own(item, "currency") && item.currency === currency)),
+    );
+  }
+
   const decision = verifyOutcome({
     execution: { status: "succeeded", output: { ok: true } },
-    profile: { id: "post-capture", version: "1", checks: [
-      evidenceCheck("receipt", "receipt", receipt => receipt != null && typeof receipt === "object" && !Array.isArray(receipt)),
-      exactAmountCheck("amount", "captured", { amountMinor: input.expectedAmountMinor, currency }),
-    ] },
-    evidence: { receipt: input.receipt, captured: { amountMinor, currency } },
+    profile: { id: "post-capture", version: "1", checks },
+    evidence: { receipt, amount, records },
   });
   const failedChecks = decision.checks.filter(check => check.status !== "PASS").map(check => check.id).sort();
   return { mayContinue: decision.mayContinue, failedChecks };

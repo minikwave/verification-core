@@ -7,11 +7,11 @@ import subprocess
 import sys
 
 
-def main(command, policy="receipt-or-payment"):
+def main(command, policy="receipt-or-payment", suite_file="cases.json"):
     if not command:
-        print("Usage: python check.py [--policy POLICY] -- COMMAND [ARG ...]", file=sys.stderr)
+        print("Usage: python check.py [--suite SUITE] [--policy POLICY] -- COMMAND [ARG ...]", file=sys.stderr)
         return 2
-    suite = json.loads(Path(__file__).with_name("cases.json").read_text(encoding="utf-8"))
+    suite = json.loads(Path(__file__).with_name(suite_file).read_text(encoding="utf-8"))
     overrides = json.loads(Path(__file__).with_name("policy-overrides.json").read_text(encoding="utf-8"))[policy]
     environment = dict(os.environ, VERIFICATION_CORE_CAPTURE_POLICY=policy)
     failures = 0
@@ -45,7 +45,10 @@ def main(command, policy="receipt-or-payment"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--policy", choices=("receipt-or-payment", "receipt-only"), default="receipt-or-payment")
+    parser.add_argument("--suite", choices=("original", "binding", "all"), default="original")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
-    sys.exit(main(command, args.policy))
+    files = {"original": "cases.json", "binding": "binding-cases.json"}
+    selected = files.values() if args.suite == "all" else [files[args.suite]]
+    sys.exit(max(main(command, args.policy, path) for path in selected))

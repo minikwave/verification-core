@@ -35,6 +35,6 @@ jobs:
           kit="$consumer/post-capture-v1"
           cp -R "$package/conformance/post-capture-v1" "$kit"
           for policy in receipt-or-payment receipt-only; do
-            python3 "$kit/check.py" --policy "$policy" -- node "$package/examples/post-capture.mjs"
-            python3 "$kit/check.py" --policy "$policy" -- node "$kit/reference-cli.mjs"
+            python3 "$kit/check.py" --suite all --policy "$policy" -- node "$package/examples/post-capture.mjs"
+            python3 "$kit/check.py" --suite all --policy "$policy" -- node "$kit/reference-cli.mjs"
           done

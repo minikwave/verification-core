@@ -39,19 +39,26 @@ if (!decision.mayContinue) {
 
 ## Does a payment record fill a missing receipt amount?
 
-Use `decideCapture` after a successful fixed-price capture. First authenticate the records and bind them to the same transaction and currency. Choose the policy in trusted application code.
+After a successful fixed-price capture, pass the expected transaction ID, amount and currency from trusted application state. Authenticate receipt and payment records independently. Choose the policy in application code.
 
 ```js
 import { decideCapture } from "@minikwave/verification-core";
 
-const input = { expectedAmountMinor: "200", receipt: {}, payment: { amountMinor: "200" } };
+const input = {
+  expectedTransactionId: "cap-A",
+  expectedAmountMinor: "200",
+  receipt: { transactionId: "cap-A", currency: "USD" },
+  payment: { transactionId: "cap-A", currency: "USD", amountMinor: "200" },
+};
 decideCapture(input, "USD", "receipt-or-payment"); // { mayContinue: true, failedChecks: [] }
 decideCapture(input, "USD", "receipt-only");       // { mayContinue: false, failedChecks: ["amount"] }
 ```
 
-Both policies require a receipt. `receipt-or-payment` preserves the original default. It uses a payment record only when both receipt amounts are missing or null. `receipt-only` ignores payment records. A conflicting amount on the receipt fails either policy, including a conflicting zero. An unknown policy throws a `RangeError`. The return value covers only the receipt and amount checks.
+Both policies require a receipt and check the transaction ID and currency on **every supplied record**. Changing the payment's currency to EUR or its ID to another capture blocks both policies even when the amount matches. Both report missing or conflicting fields by name in `failedChecks`. IDs are opaque and case-sensitive.
 
-The [post-capture kit](conformance/post-capture-v1/README.md) runs the same 16 inputs under both policies. It includes expected outcomes, a standalone TypeScript implementation and a Python runner for testing external tools.
+The default `receipt-or-payment` policy accepts the payment amount only when the receipt's amount and alias are absent or null. `receipt-only` checks payment identity but ignores its amount. A conflicting amount on the receipt fails either policy, including a conflicting zero. An unknown policy throws a `RangeError`.
+
+The [post-capture kit](conformance/post-capture-v1/README.md) covers 16 original inputs and 16 transaction and currency cases. Legacy inputs with no identity fields anywhere retain the v1 contract, which assumes the caller already verified transaction and currency. Supply `expectedTransactionId` to require these fields even if the provider omits them entirely.
 
 ## Evidence and trust boundaries
 

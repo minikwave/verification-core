@@ -1,0 +1,22 @@
+{
+  "profile": "post-capture-binding-v1",
+  "currency": "USD",
+  "cases": [
+    {"id":"bound-match","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"},"payment":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"bound-zero-alias","input":{"expectedAmountMinor":"0","expectedTransactionId":"cap-A","receipt":{"transactionId":"cap-A","currency":"USD","capturedAmountMinor":"0"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"receipt-wrong-transaction","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-B","currency":"USD"}},"expected":{"mayContinue":false,"failedChecks":["transactionId"]}},
+    {"id":"receipt-wrong-currency","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-A","currency":"EUR"}},"expected":{"mayContinue":false,"failedChecks":["currency"]}},
+    {"id":"receipt-both-wrong","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-B","currency":"EUR"},"payment":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"}},"expected":{"mayContinue":false,"failedChecks":["currency","transactionId"]}},
+    {"id":"bound-fallback","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"transactionId":"cap-A","currency":"USD"},"payment":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"}},"expected":{"mayContinue":true,"failedChecks":[]}},
+    {"id":"fallback-wrong-transaction","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"transactionId":"cap-A","currency":"USD"},"payment":{"amountMinor":"200","transactionId":"cap-B","currency":"USD"}},"expected":{"mayContinue":false,"failedChecks":["transactionId"]}},
+    {"id":"fallback-wrong-currency","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"transactionId":"cap-A","currency":"USD"},"payment":{"amountMinor":"200","transactionId":"cap-A","currency":"EUR"}},"expected":{"mayContinue":false,"failedChecks":["currency"]}},
+    {"id":"extra-payment-wrong-transaction","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"},"payment":{"amountMinor":"200","transactionId":"cap-B","currency":"USD"}},"expected":{"mayContinue":false,"failedChecks":["transactionId"]}},
+    {"id":"extra-payment-wrong-currency","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"},"payment":{"amountMinor":"200","transactionId":"cap-A","currency":"EUR"}},"expected":{"mayContinue":false,"failedChecks":["currency"]}},
+    {"id":"receipt-missing-transaction","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","currency":"USD"},"payment":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"}},"expected":{"mayContinue":false,"failedChecks":["transactionId"]}},
+    {"id":"receipt-missing-currency","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-A"}},"expected":{"mayContinue":false,"failedChecks":["currency"]}},
+    {"id":"payment-missing-identity","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"},"payment":{"amountMinor":"200"}},"expected":{"mayContinue":false,"failedChecks":["currency","transactionId"]}},
+    {"id":"missing-expected-transaction","input":{"expectedAmountMinor":"200","receipt":{"amountMinor":"200","transactionId":"cap-A","currency":"USD"}},"expected":{"mayContinue":false,"failedChecks":["transactionId"]}},
+    {"id":"opaque-id-case","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-a","currency":"USD"}},"expected":{"mayContinue":false,"failedChecks":["transactionId"]}},
+    {"id":"both-records-disagree","input":{"expectedAmountMinor":"200","expectedTransactionId":"cap-A","receipt":{"amountMinor":"200","transactionId":"cap-B","currency":"EUR"},"payment":{"amountMinor":"200","transactionId":"cap-C","currency":"JPY"}},"expected":{"mayContinue":false,"failedChecks":["currency","transactionId"]}}
+  ]
+}

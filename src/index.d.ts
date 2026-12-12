@@ -7,18 +7,26 @@ export declare function verifyOutcome(input?: {execution?: Execution; profile?: 
 export declare function evidenceCheck(id: string, key: string, validate: (value: unknown)=>Verdict): Check;
 export declare function exactAmountCheck(id: string, key: string, expected: {amountMinor: string; currency: string}): Check;
 
-/** Normalized evidence for one fixed-price capture, all amounts in one currency. */
+/** Authenticated inputs for one successful fixed-price capture. */
+export interface CaptureEvidence {
+  amountMinor?: string | null;
+  transactionId?: string | null;
+  currency?: string | null;
+}
+
 export interface CaptureInput {
   expectedAmountMinor: string;
-  receipt?: { amountMinor?: string | null; capturedAmountMinor?: string | null };
-  payment?: { amountMinor?: string | null };
+  /** Supply the trusted ID to require complete transaction and currency fields. */
+  expectedTransactionId?: string;
+  receipt?: CaptureEvidence & { capturedAmountMinor?: string | null };
+  payment?: CaptureEvidence;
 }
 
 export interface CaptureDecision {
   mayContinue: boolean;
-  failedChecks: ("amount" | "receipt")[];
+  failedChecks: ("amount" | "currency" | "receipt" | "transactionId")[];
 }
 
 export type CapturePolicy = "receipt-or-payment" | "receipt-only";
-/** The caller authenticates and binds both records to one capture and currency. Defaults to receipt-or-payment. */
+/** Pass the expected currency from trusted configuration. The default policy is receipt-or-payment. */
 export declare function decideCapture(input: CaptureInput, currency: string, policy?: CapturePolicy): CaptureDecision;
