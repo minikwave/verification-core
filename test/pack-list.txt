@@ -6,6 +6,7 @@ package/conformance/post-capture-v1/adapter.py
 package/conformance/post-capture-v1/binding-cases.json
 package/conformance/post-capture-v1/cases.json
 package/conformance/post-capture-v1/check.py
+package/conformance/post-capture-v1/compare_reports.py
 package/conformance/post-capture-v1/policy-overrides.json
 package/conformance/post-capture-v1/reference-cli.mjs
 package/conformance/post-capture-v1/reference.mts

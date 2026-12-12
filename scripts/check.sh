@@ -40,6 +40,8 @@ for policy in receipt-or-payment receipt-only; do
   python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/installed-$policy.json" -- node "$package/examples/post-capture.mjs"
   python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/reference-$policy.json" -- node "$kit/reference-cli.mjs"
   python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/python-$policy.json" -- python3 "$kit/adapter.py"
+  python3 "$kit/compare_reports.py" --policy "$policy" "$consumer/installed-$policy.json" "$consumer/python-$policy.json"
+  python3 test/compare_reports.py "$kit" "$consumer/reference-$policy.json" "$policy"
   cmp "$consumer/python-$policy.json" "$consumer/reference-$policy.json"
   cmp "$consumer/installed-$policy.json" "$consumer/reference-$policy.json"
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["total"]==d["passed"]==52 and d["failed"]==0; print("REPORT PASS", d["policy"], d["passed"], "cases, installed = TypeScript = Python")' "$consumer/installed-$policy.json"

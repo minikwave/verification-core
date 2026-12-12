@@ -31,3 +31,20 @@ It checks the archive against `test/pack-list.txt`, prints its SHA-256, type-che
 consumer and executes its SQLite retry path. Review any file-list changes before updating the list.
 For the SQLite suite use a Node build with `DatabaseSync.prototype.setAuthorizer`. The base engine
 range alone does not guarantee SQLite support. This check never publishes an archive.
+
+## Review a contributor report offline
+
+Use the same pinned commit and byte-identical kit files on both machines. Generate your own
+passing control using the Python commands above. Ask the contributor to run their own adapter
+with `--suite all`. Only a synthetic JSON report and a short note with the revision and runtime
+are needed. Do not execute unreviewed adapter code.
+
+```sh
+python3 conformance/post-capture-v1/compare_reports.py --policy receipt-only receipt-only.json contributor.json
+```
+
+Repeat for receipt-or-payment with that policy's files. Exit 0 means both reports are complete and
+passing. Exit 1 lists mismatching fixture IDs and fixed error codes. Exit 2 means the control failed
+or a report, digest or policy is incompatible. Regenerate partial reports. The checker handles
+strict v1 reports up to 128 KiB. It checks consistency with the local runner and fixture bytes.
+It cannot prove who ran an adapter, authenticate an execution or rule out a fabricated report.
