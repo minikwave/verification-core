@@ -12,6 +12,19 @@ trap 'rm -rf "$consumer"' EXIT
 archive=$(npm pack --ignore-scripts --silent --pack-destination "$consumer")
 npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "$consumer/$archive"
 package="$consumer/node_modules/@minikwave/verification-core"
+# Test declarations from the archive in an isolated ESM project.
+cp test/consumer.mts "$consumer/"
+(
+  cd "$consumer"
+  tsc --strict --target ES2022 --module NodeNext consumer.mts
+  node consumer.mjs
+  tar -tzf "$archive" | LC_ALL=C sort > files.txt
+  node -e 'const fs = require("node:fs")
+    const files = fs.readFileSync("files.txt", "utf8").trim().split("\n")
+    require("node:assert").deepStrictEqual(files, fs.readFileSync(process.argv[1], "utf8").trim().split("\n"))
+    console.log("PACK PASS", files.length, "files")' "$OLDPWD/test/pack-list.txt"
+  sha256sum "$archive"
+)
 mkdir -p "$consumer/test" "$consumer/fixtures" "$consumer/conformance"
 for suite in sqlite recovery reconciliation permissions session-approval; do
   cp "test/$suite.test.js" "$consumer/test/$suite.test.mjs"
@@ -22,11 +35,14 @@ node --test "$consumer"/test/*.test.mjs
 # Run the TypeScript reference outside node_modules.
 kit="$consumer/conformance/post-capture-v1"
 python3 test/conformance_report.py
+python3 -B test/python_admission.py
 for policy in receipt-or-payment receipt-only; do
   python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/installed-$policy.json" -- node "$package/examples/post-capture.mjs"
   python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/reference-$policy.json" -- node "$kit/reference-cli.mjs"
+  python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/python-$policy.json" -- python3 "$kit/adapter.py"
+  cmp "$consumer/python-$policy.json" "$consumer/reference-$policy.json"
   cmp "$consumer/installed-$policy.json" "$consumer/reference-$policy.json"
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["total"]==d["passed"]==52 and d["failed"]==0; print("REPORT PASS", d["policy"], d["passed"], "cases, installed = TypeScript")' "$consumer/installed-$policy.json"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["total"]==d["passed"]==52 and d["failed"]==0; print("REPORT PASS", d["policy"], d["passed"], "cases, installed = TypeScript = Python")' "$consumer/installed-$policy.json"
 done
 
 # Use real local sign-ins with synthetic payments. Never run --stripe here.

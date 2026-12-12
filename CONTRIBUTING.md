@@ -9,3 +9,25 @@ Open an issue describing the use case or bug. Use synthetic data and add regress
 In the PR, include your runtime version, the failing and passing commands, and a report generated with `--report`. Review every attachment before sharing. Keep inputs, credentials and logs out of the issue. Use [private reporting](SECURITY.md) for vulnerabilities.
 
 Maintainers run `sh scripts/check.sh` in the Railway build. Both policies must agree between the installed package and reference. Fixture changes must explain which behavior changed and update counts in the check script.
+
+## Replay with Python only
+
+From the project root on Python 3.8+ run the following twice, once per policy.
+
+```sh
+kit=conformance/post-capture-v1
+for policy in receipt-or-payment receipt-only; do
+  python3 "$kit/check.py" --suite all --policy "$policy" --report "$policy.json" -- python3 "$kit/adapter.py"
+done
+```
+
+The example uses trusted synthetic USD input and an in-memory ledger scoped to one request.
+It cannot authenticate receipts or coordinate processes. A retry reuses a previous outcome.
+Try changing only the last evidence ID of a rejected attempt and check that no IDs were reserved.
+Share the Python version and a new report with the fixture and runner digests. Use a clean output directory for another run.
+
+The Railway check builds a local 0.1.0 candidate with Node 24, Python and TypeScript 5.9.3.
+It checks the archive against `test/pack-list.txt`, prints its SHA-256, type-checks a separate ESM
+consumer and executes its SQLite retry path. Review any file-list changes before updating the list.
+For the SQLite suite use a Node build with `DatabaseSync.prototype.setAuthorizer`. The base engine
+range alone does not guarantee SQLite support. This check never publishes an archive.
