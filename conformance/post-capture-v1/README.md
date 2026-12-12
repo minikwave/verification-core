@@ -78,3 +78,14 @@ The runner starts the adapter once per case with `VERIFICATION_CORE_CAPTURE_POLI
 The reuse protocol sends one object with an ordered `attempts` array per scenario. Create a fresh ledger at the start of the scenario and share it between its attempts. Return an `attempts` array of decisions in order. Each must include `use`, `mayContinue` and `failedChecks`.
 
 For other runners, read `cases.json`, `binding-cases.json` and `reuse-cases.json` as separate corpora. For each ID, use the result from `policy-overrides.json` under the selected policy when present, or the original `expected` otherwise. The order of failed checks is immaterial. All examples are synthetic USD captures.
+
+## Share a reproducible result
+
+From the repository root, use Python 3.8+ and Node 24. Pick new filenames for subsequent runs.
+
+```sh
+python3 conformance/post-capture-v1/check.py --suite all --policy receipt-only --report strict.json -- node examples/post-capture.mjs
+python3 conformance/post-capture-v1/check.py --suite all --policy receipt-or-payment --report supplemental.json -- node examples/post-capture.mjs
+```
+
+Replace the adapter following `--` with a trusted local executable. The command runs once per case with the caller's environment. Use an isolated environment with synthetic data. Each report contains the selected policy, runner and fixture hashes, counts and case IDs. Status values are `pass`, `mismatch`, `invalid_response`, `adapter_error` and `timeout`. Decisions, adapter arguments, logs and environment variables are excluded. The runner returns 0 on agreement, 1 for case failures, and 2 for usage or output path errors. Existing files are never replaced.
