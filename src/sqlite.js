@@ -17,7 +17,7 @@ function transaction(db, run) {
   }
 }
 
-export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMode, clock, reviewAfterMs, resolveOperator } = {}) {
+export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMode, clock, reviewAfterMs, resolveOperator, isSessionActive } = {}) {
   if (typeof filename !== "string" || !filename.trim() || filename.includes("\0") || filename === ":memory:") {
     throw new TypeError("A persistent SQLite file path is required");
   }
@@ -47,7 +47,7 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMo
       ) WITHOUT ROWID;
     `));
 
-    const work = createWorkStore(db, workMode, run => transaction(db, run), { clock, reviewAfterMs, resolveOperator });
+    const work = createWorkStore(db, workMode, run => transaction(db, run), { clock, reviewAfterMs, resolveOperator, isSessionActive });
     const ownedElsewhere = db.prepare(
       "SELECT 1 FROM capture_evidence WHERE evidence_id = ? AND operation_id <> ?"
     );

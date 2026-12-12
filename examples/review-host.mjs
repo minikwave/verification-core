@@ -4,8 +4,8 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { openSqliteCaptureLedger } from "@minikwave/verification-core/sqlite";
 
-export async function startReviewHost({ file, provider, resolveOperator, reviewAfterMs, port = 0 }) {
-  const ledger = openSqliteCaptureLedger(file, { workMode: "external", reviewAfterMs, resolveOperator });
+export async function startReviewHost({ file, provider, resolveOperator, isSessionActive, reviewAfterMs, port = 0 }) {
+  const ledger = openSqliteCaptureLedger(file, { workMode: "external", reviewAfterMs, resolveOperator, isSessionActive });
   const server = createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
@@ -23,10 +23,11 @@ export async function startReviewHost({ file, provider, resolveOperator, reviewA
         if (raw.length > 4096) return send(413, { error: "too large" });
       }
       const request = JSON.parse(raw);
-      const { command, id, attempt, reference } = request;
+      const { command, id, attempt, reference, approvalId } = request;
       const fields = {
         list: ["command"], history: ["command", "id"], check: ["command", "id", "attempt"],
-        redeliver: ["command", "id", "attempt", "reference"],
+        approve: ["command", "id", "attempt", "reference"],
+        redeliver: ["command", "id", "attempt", "reference", ...(isSessionActive ? ["approvalId"] : [])],
       };
       if (!Object.hasOwn(fields, command) || typeof command !== "string" ||
           Object.keys(request).length !== fields[command].length ||
@@ -35,9 +36,12 @@ export async function startReviewHost({ file, provider, resolveOperator, reviewA
       }
       if (command === "list") return send(200, ledger.overdueOperations(credential));
       if (command === "history") return send(200, ledger.reviewHistory(id, credential));
+      if (command === "approve") {
+        return send(200, ledger.approveExternal(id, { credential, attempt, reference }));
+      }
       const result = await ledger.reconcileExternal(id, {
         credential, attempt, lookup: provider.lookup,
-        redeliver: command === "redeliver" ? { reference, executeOnce: provider.executeOnce } : undefined,
+        redeliver: command === "redeliver" ? { reference, approvalId, executeOnce: provider.executeOnce } : undefined,
       });
       send(200, result);
     } catch (error) {

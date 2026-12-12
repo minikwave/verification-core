@@ -183,7 +183,8 @@ The application owns startup scans, scheduling, authorization and the durable ma
 Enable operator redelivery **on the first dispatch** only for a provider that atomically deduplicates the same operation ID across every attempt for the entire recovery window. Use the same trusted scope, key and immutable application payload. Disable the redelivery adapter if that guarantee expires. A late original and a recovery can reach the provider together. Without provider deduplication the library cannot guarantee one effect. Standard `runExternal` retries always remain lookup-only.
 
 ```js
-// Call after admission through decideCapture. Both callbacks return a final
+// Use a session-aware ledger (see below). After admission through
+// decideCapture both callbacks must return a final
 // outcome with operationId, transactionId, currency and amountMinor, or null.
 await jobs.runExternal(id, {
   idempotency: "operationId",
@@ -196,8 +197,12 @@ const preview = await jobs.reconcileExternal(id, review);
 // Show the decision and provider reference. Run the following only after
 // the operator explicitly approves this exact negative record.
 if (preview.decision === "not-processed" && approvedReference === preview.reference) {
+  const { approvalId } = jobs.approveExternal(id, {
+    credential: approverToken, attempt: review.attempt, reference: approvedReference,
+  });
   await jobs.reconcileExternal(id, {
-    ...review, credential: approverToken, redeliver: { reference: approvedReference, executeOnce: adapter.executeOnce },
+    ...review, credential: approverToken,
+    redeliver: { reference: approvedReference, approvalId, executeOnce: adapter.executeOnce },
   });
 }
 ```
@@ -208,30 +213,39 @@ The trusted adapter's `lookup(id, attempt)` must authenticate the provider recor
 - `status: "pending"` while the provider is processing.
 - `status: "not-processed"` with the specific numeric `attempt` only for authoritative confirmation of non-execution. A timeout, an empty search or HTTP 404 is insufficient. Never copy expected values into an unverified response to make it match.
 
-The ledger compares the provider fields with the original capture using a stored digest. For a redelivery it rechecks the provider, preview reference and attempt, then records a new attempt and audit event together **before** calling `executeOnce(id, attempt)`. The second parameter is for correlation only. Keep one stable idempotency key derived from the original ID across all attempts. A fresh lookup determines the outcome, even if the send times out. Interrupted recoveries return to the queue. A new attempt requires a new negative reference. Competing operators cannot reserve the same attempt twice. An old reply cannot overwrite a newer attempt.
+The ledger compares the provider fields with the original capture using a stored digest. For a redelivery it rechecks the provider, preview reference and attempt, then records a new attempt and audit event together **before** calling `executeOnce(id, attempt, authorizeSend)`. Call `authorizeSend()` immediately before the outbound write, after any asynchronous preparation. The second parameter is for correlation only. Keep one stable idempotency key derived from the original ID across all attempts. A fresh lookup determines the outcome, even if the send times out. Interrupted recoveries return to the queue. A new attempt requires a new negative reference. Competing operators cannot reserve the same attempt twice. An old reply cannot overwrite a newer attempt.
 
 ##### Operator access and CLI migration
 
-The trusted host now resolves the identity for every review action. Pass a synchronous `resolveOperator(credential)` to `openSqliteCaptureLedger` or the [loopback review host](examples/review-host.mjs). Return a stable `{ operatorId, role }` for an authenticated session in that ledger's scope. Return `null` for unknown, expired or revoked credentials. Missing configuration denies access. Use distinct principals for review and approval.
+The trusted host now resolves the identity for every review action. Pass a synchronous `resolveOperator(credential)` to `openSqliteCaptureLedger` or the [loopback review host](examples/review-host.mjs). Return a stable `{ operatorId, role, sessionId }` for an authenticated session in that ledger's scope. Also pass a synchronous `isSessionActive({ operatorId, role, sessionId })` that checks the current directory and returns literal `true` only for a live matching session. Return `null` for unknown, expired or revoked credentials. Missing configuration denies access. Use distinct principals for review and approval.
 
 | Role | Allowed | Denied |
 | --- | --- | --- |
 | `reviewer` | List, history and provider lookup, including recording confirmed outcomes | Sending or approving a payment |
 | `approver` | Approve a specific reviewed attempt and provider reference | Listing, history, check and self-approval |
 
-The host verifies the grant again after the remote lookup and before delivery. Pre-upgrade audit entries have a null role and cannot serve as a new approval preview. Restrict database access, provider credentials and application methods such as `runExternal` to trusted server code. A user with direct database or host access is outside this protection.
+The [Better Auth example](examples/identity/README.md) uses real email/password sign-in and a separate SQLite identity store. Changing a role invalidates that user's sessions, including when the old role is later restored. A preview lasts five minutes. Approval lasts at most two minutes and requires both original sessions to stay active. A new preview, a replacement approval or a successful reservation invalidates the old approval. A new sign-in cannot inherit it.
+
+```sh
+# From the checkout on Node 24.15 or newer
+npm ci --prefix examples/identity --ignore-scripts
+node examples/identity/verify.mjs           # local synthetic payment provider
+node examples/identity/verify.mjs --stripe  # optional, requires STRIPE_SANDBOX_KEY
+```
 
 ```js
 import { startReviewHost } from "./examples/review-host.mjs";
+import { openDirectory } from "./examples/identity/directory.mjs";
 
-// The service owns this session directory. Use separate high-entropy,
-// short-lived, revocable tokens for each authenticated session.
+const directory = await openDirectory({ file: "./auth.sqlite", secret: process.env.BETTER_AUTH_SECRET });
 const host = await startReviewHost({
   file: "./orders.sqlite", provider: adapter, reviewAfterMs: 900000,
-  resolveOperator: token => sessions.get(token) ?? null,
+  resolveOperator: directory.resolveOperator,
+  isSessionActive: directory.isSessionActive,
 });
-console.log(host.port); // Never print operator tokens or Stripe keys.
 ```
+
+Upgrade all hosts together. A legacy resolver returning only `{ operatorId, role }` on a ledger without session checks retains the original direct redelivery API. Once a session-aware host opens the file, this version rejects legacy review access to it. Stop older binaries before upgrading. Recheck pre-upgrade previews. Restrict identity and work databases, provider credentials and application methods such as `runExternal` to trusted server code.
 
 The [CLI](examples/reconcile.mjs) now accepts only commands. Remove the old database argument, `REVIEW_OPERATOR` and `REVIEW_ADAPTER`. Each operator uses a separate session with `REVIEW_PORT` and a 32–128 character base64url `REVIEW_TOKEN` supplied securely. The local HTTP example binds only to 127.0.0.1. Use a trusted local environment. For remote use, integrate the library into your authenticated TLS service with per-scope authorization, access logs and rate limits.
 
@@ -241,10 +255,12 @@ node examples/reconcile.mjs list
 node examples/reconcile.mjs check order-1 1
 node examples/reconcile.mjs history order-1
 # Separate approver session after checking the provider confirmation
+node examples/reconcile.mjs approve order-1 1 provider-confirmation-42
+# Supply the returned approvalId privately as REVIEW_APPROVAL in the same session.
 node examples/reconcile.mjs redeliver order-1 1 provider-confirmation-42
 ```
 
-For an installed copy use `node_modules/@minikwave/verification-core/examples/reconcile.mjs`. Exit codes are 0 for a successful read or completion, 2 for another decision, 3 for forbidden and 1 for other errors. `reviewHistory(id, credential)` includes the verified actor and role, time, attempt, decision and reference. Use opaque identifiers and protect the local audit database.
+For an installed copy use `node_modules/@minikwave/verification-core/examples/reconcile.mjs`. Exit codes are 0 for a successful read or completion, 2 for another decision, 3 for forbidden and 1 for other errors. Treat approval output as sensitive. Keep it out of logs and clear `REVIEW_APPROVAL` after use. `reviewHistory(id, credential)` includes the verified actor and role, time, attempt, decision and reference. Use opaque identifiers and protect the local audit database.
 
 Upgrade workers together. Previously dispatched rows have unknown age (`null`) and appear immediately. Rows without a binding require manual investigation or a fresh, valid retry matching the entire original fingerprint before the new comparison can run. Expired evidence still fails. Earlier dispatches cannot acquire a retroactive redelivery guarantee.
 
@@ -265,6 +281,10 @@ Only a matching test authorization with a full capturable balance, an uncaptured
 Examples are synthetic and provider-neutral. OpenAI Agents SDK, Claude Agent SDK and MCP adapters are planned; no official partnership or external adoption is claimed. The package is not yet published on npm. See ROADMAP.md and SECURITY.md.
 
 ## Development
+
+Railway runs [the verification suite](scripts/check.sh) during the [Docker build](Dockerfile.railway). It tests the checkout, installs a packed copy offline, compares both evidence policies against the TypeScript reference, then signs users into Better Auth with a synthetic payment provider. The final image prints the passing commit and exits. This job needs no public domain, payment credentials, persistent database or GitHub Actions. The separate Stripe sandbox command remains opt-in.
+
+To reproduce the Railway build with Docker, run `docker build --no-cache --progress=plain -f Dockerfile.railway .` from the checkout root.
 
 `npm run build` performs a JavaScript syntax check; `npm test` runs Node's built-in test runner. TypeScript declarations are provided for consumers. Contributions welcome. Maintainer: Minik Kim / Blockwave Labs.
 

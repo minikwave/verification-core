@@ -1,0 +1,14 @@
+FROM node:24-bookworm AS checks
+WORKDIR /check
+RUN command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*)
+COPY examples/identity/package*.json ./examples/identity/
+RUN npm ci --prefix examples/identity --ignore-scripts --no-audit --no-fund
+COPY . .
+# Invalidate the test layer for every new commit, even a documentation change.
+ARG RAILWAY_GIT_COMMIT_SHA
+RUN sh scripts/check.sh && printf 'verification-core PASS %s\n' "${RAILWAY_GIT_COMMIT_SHA:-local}" > /passed
+
+FROM busybox:1.37
+COPY --from=checks /passed /passed
+USER 65534:65534
+CMD ["cat", "/passed"]

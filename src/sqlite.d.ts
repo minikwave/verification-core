@@ -36,6 +36,8 @@ export interface OverdueOperation {
 export type ProviderRecord = ExternalBinding & { operationId: string; reference: string } &
   (WorkOutcome | { status: "pending" } | { status: "not-processed"; attempt: number });
 export interface ReviewOperator {
+  /** Non-secret session ID, distinct from the bearer token. */
+  sessionId?: string;
   operatorId: string;
   role: "reviewer" | "approver";
 }
@@ -45,7 +47,8 @@ export interface ReviewRequest {
   lookup(id: string, attempt: number): ProviderRecord | null | Promise<ProviderRecord | null>;
   redeliver?: {
     reference: string;
-    executeOnce(id: string, attempt: number): void | Promise<void>;
+    approvalId?: string;
+    executeOnce(id: string, attempt: number, authorizeSend: () => void): void | Promise<void>;
   };
 }
 export type ReviewDecision = "completed" | "failed" | "unknown" | "pending" | "not-processed"
@@ -63,6 +66,9 @@ export interface SqliteCaptureLedger extends CaptureLedger {
   pendingOperations(): string[];
   overdueOperations(credential: string): OverdueOperation[];
   reviewHistory(operationId: string, credential: string): ReviewEntry[];
+  approveExternal(operationId: string, review: {
+    credential: string; attempt: number; reference: string;
+  }): { approvalId: string; expiresAtMs: number };
   reconcileExternal(operationId: string, review: ReviewRequest): Promise<{
     decision: ReviewDecision; reference: string | null; state: WorkState;
   }>;
@@ -80,6 +86,7 @@ export declare function openSqliteCaptureLedger(
     reviewAfterMs?: number;
     clock?: () => number;
     /** Required for operator access. A missing or unknown identity is denied. */
+    isSessionActive?: (actor: ReviewOperator & { sessionId: string }) => boolean;
     resolveOperator?: (credential: string) => ReviewOperator | null | undefined;
   },
 ): SqliteCaptureLedger;
