@@ -1,44 +1,16 @@
-// Run only on an authorized operator host. The deployment owns adapter
-// configuration, authenticated operator identity and access to this database.
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { openSqliteCaptureLedger } from "@minikwave/verification-core/sqlite";
-
-const [, , file, command, id, attempt, reference, ...extra] = process.argv;
+// Loopback client. The host is the only process with database and provider access.
+const [, , command, id, attempt, reference] = process.argv;
 const arity = new Map([["list", 0], ["history", 1], ["check", 2], ["redeliver", 3]]);
-if (!file || !existsSync(file) || !arity.has(command) || extra.length ||
-    process.argv.length !== 4 + arity.get(command)) {
-  throw new Error("Expected an existing DB followed by list | history ID | check ID ATTEMPT | redeliver ID ATTEMPT REF");
+const { REVIEW_PORT: port, REVIEW_TOKEN: token } = process.env;
+if (!/^\d{1,5}$/.test(port) || !token || !arity.has(command) || process.argv.length !== 3 + arity.get(command)) {
+  throw new Error("Set REVIEW_PORT and REVIEW_TOKEN. Use list | history ID | check ID ATTEMPT | redeliver ID ATTEMPT REF");
 }
-const config = process.env;
-const ledger = openSqliteCaptureLedger(file, {
-  workMode: "external",
-  reviewAfterMs: config.REVIEW_AFTER_MS === undefined ? undefined : Number(config.REVIEW_AFTER_MS),
+const response = await fetch("http://127.0.0.1:" + port + "/review", {
+  method: "POST", redirect: "error", signal: AbortSignal.timeout(60000),
+  headers: { "content-type": "application/json", authorization: "Bearer " + token },
+  body: JSON.stringify({ command, id, attempt: attempt === undefined ? undefined : Number(attempt), reference }),
 });
-try {
-  let output;
-  switch (command) {
-    case "list":
-      output = ledger.overdueOperations();
-      break;
-    case "history":
-      output = ledger.reviewHistory(id);
-      break;
-    default: {
-      if (!config.REVIEW_ADAPTER || !config.REVIEW_OPERATOR) {
-        throw new Error("Configure REVIEW_ADAPTER and REVIEW_OPERATOR on the operator host");
-      }
-      const adapter = await import(pathToFileURL(resolve(config.REVIEW_ADAPTER)).href);
-      output = await ledger.reconcileExternal(id, {
-        operatorId: config.REVIEW_OPERATOR, attempt: Number(attempt), lookup: adapter.lookup,
-        redeliver: command === "redeliver" ? { reference, executeOnce: adapter.executeOnce } : undefined,
-      });
-      // A pending or rejected operation needs attention from the caller.
-      if (output.decision !== "completed") process.exitCode = 2;
-    }
-  }
-  console.log(JSON.stringify(output, null, 2));
-} finally {
-  ledger.close();
-}
+const output = await response.json();
+console.log(JSON.stringify(output, null, 2));
+if (!response.ok) process.exitCode = response.status === 403 ? 3 : 1;
+else if (output.decision && output.decision !== "completed") process.exitCode = 2;

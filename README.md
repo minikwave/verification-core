@@ -170,7 +170,7 @@ The application owns startup scans, scheduling, authorization and the durable ma
 
 #### Review overdue work
 
-`ledger.overdueOperations()` lists processing jobs by age for the current mode. The default threshold is 15 minutes. Set `reviewAfterMs` to a positive integer on each worker and use the same value in the operator CLI. The optional `clock` returns trusted Unix milliseconds. The timer starts on admission and restarts on a new dispatch reservation. Ordinary retries, lookups and reviews never reset it. The application schedules scans and alerts. Age alone never authorizes a send.
+`ledger.overdueOperations(credential)` lists processing jobs by age for the current mode. The default threshold is 15 minutes. Set `reviewAfterMs` to a positive integer on each worker and use the same value in the review host. The optional `clock` returns trusted Unix milliseconds. The timer starts on admission and restarts on a new dispatch reservation. Ordinary retries, lookups and reviews never reset it. The application schedules scans and alerts. Age alone never authorizes a send.
 
 | Observation | Operator action |
 | --- | --- |
@@ -191,13 +191,13 @@ await jobs.runExternal(id, {
   lookup: key => provider.findResult(key),
 });
 
-const review = { operatorId: user.id, attempt: selected.attempt, lookup: adapter.lookup };
+const review = { credential: reviewerToken, attempt: selected.attempt, lookup: adapter.lookup };
 const preview = await jobs.reconcileExternal(id, review);
 // Show the decision and provider reference. Run the following only after
 // the operator explicitly approves this exact negative record.
 if (preview.decision === "not-processed" && approvedReference === preview.reference) {
   await jobs.reconcileExternal(id, {
-    ...review, redeliver: { reference: approvedReference, executeOnce: adapter.executeOnce },
+    ...review, credential: approverToken, redeliver: { reference: approvedReference, executeOnce: adapter.executeOnce },
   });
 }
 ```
@@ -208,29 +208,59 @@ The trusted adapter's `lookup(id, attempt)` must authenticate the provider recor
 - `status: "pending"` while the provider is processing.
 - `status: "not-processed"` with the specific numeric `attempt` only for authoritative confirmation of non-execution. A timeout, an empty search or HTTP 404 is insufficient. Never copy expected values into an unverified response to make it match.
 
-The ledger compares the provider fields with the original capture using a stored digest. For a redelivery it rechecks the provider, preview reference and attempt, then records a new attempt and audit event together **before** calling `executeOnce(id, attempt)`. The second parameter is for correlation only. Always use the original ID as the idempotency key. A fresh lookup determines the outcome, even if the send times out. Interrupted recoveries return to the queue. A new attempt requires a new negative reference. Competing operators cannot reserve the same attempt twice. An old reply cannot overwrite a newer attempt.
+The ledger compares the provider fields with the original capture using a stored digest. For a redelivery it rechecks the provider, preview reference and attempt, then records a new attempt and audit event together **before** calling `executeOnce(id, attempt)`. The second parameter is for correlation only. Keep one stable idempotency key derived from the original ID across all attempts. A fresh lookup determines the outcome, even if the send times out. Interrupted recoveries return to the queue. A new attempt requires a new negative reference. Competing operators cannot reserve the same attempt twice. An old reply cannot overwrite a newer attempt.
 
-##### Operator CLI
+##### Operator access and CLI migration
 
-Run the bundled [CLI](examples/reconcile.mjs) on a trusted host with the existing external ledger file. The deployment must authenticate operators, restrict database access and set `REVIEW_OPERATOR` and `REVIEW_ADAPTER` to a trusted operator identity and an approved local ESM module path. The module exports `lookup` and optionally `executeOnce` as described above. The CLI imports this module as code. Do not take its path or operator identity from untrusted input. Set `REVIEW_AFTER_MS` to override the threshold.
+The trusted host now resolves the identity for every review action. Pass a synchronous `resolveOperator(credential)` to `openSqliteCaptureLedger` or the [loopback review host](examples/review-host.mjs). Return a stable `{ operatorId, role }` for an authenticated session in that ledger's scope. Return `null` for unknown, expired or revoked credentials. Missing configuration denies access. Use distinct principals for review and approval.
 
-```sh
-node examples/reconcile.mjs orders.sqlite list
-node examples/reconcile.mjs orders.sqlite check order-1 1
-node examples/reconcile.mjs orders.sqlite history order-1
-# Only after reviewing an explicit not-processed decision and its reference
-node examples/reconcile.mjs orders.sqlite redeliver order-1 1 provider-confirmation-42
+| Role | Allowed | Denied |
+| --- | --- | --- |
+| `reviewer` | List, history and provider lookup, including recording confirmed outcomes | Sending or approving a payment |
+| `approver` | Approve a specific reviewed attempt and provider reference | Listing, history, check and self-approval |
+
+The host verifies the grant again after the remote lookup and before delivery. Pre-upgrade audit entries have a null role and cannot serve as a new approval preview. Restrict database access, provider credentials and application methods such as `runExternal` to trusted server code. A user with direct database or host access is outside this protection.
+
+```js
+import { startReviewHost } from "./examples/review-host.mjs";
+
+// The service owns this session directory. Use separate high-entropy,
+// short-lived, revocable tokens for each authenticated session.
+const host = await startReviewHost({
+  file: "./orders.sqlite", provider: adapter, reviewAfterMs: 900000,
+  resolveOperator: token => sessions.get(token) ?? null,
+});
+console.log(host.port); // Never print operator tokens or Stripe keys.
 ```
 
-For an installed copy use `node_modules/@minikwave/verification-core/examples/reconcile.mjs`. Check and redeliver return exit code 0 for confirmed completion, 2 for other decisions and 1 on command errors. The JSON result includes the decision and current state. `reviewHistory(id)` stores operator, timestamp, attempt, decision and provider reference. Use opaque identifiers. Audit rows live in the same SQLite file and require database access controls.
+The [CLI](examples/reconcile.mjs) now accepts only commands. Remove the old database argument, `REVIEW_OPERATOR` and `REVIEW_ADAPTER`. Each operator uses a separate session with `REVIEW_PORT` and a 32–128 character base64url `REVIEW_TOKEN` supplied securely. The local HTTP example binds only to 127.0.0.1. Use a trusted local environment. For remote use, integrate the library into your authenticated TLS service with per-scope authorization, access logs and rate limits.
+
+```sh
+# Reviewer session
+node examples/reconcile.mjs list
+node examples/reconcile.mjs check order-1 1
+node examples/reconcile.mjs history order-1
+# Separate approver session after checking the provider confirmation
+node examples/reconcile.mjs redeliver order-1 1 provider-confirmation-42
+```
+
+For an installed copy use `node_modules/@minikwave/verification-core/examples/reconcile.mjs`. Exit codes are 0 for a successful read or completion, 2 for another decision, 3 for forbidden and 1 for other errors. `reviewHistory(id, credential)` includes the verified actor and role, time, attempt, decision and reference. Use opaque identifiers and protect the local audit database.
 
 Upgrade workers together. Previously dispatched rows have unknown age (`null`) and appear immediately. Rows without a binding require manual investigation or a fresh, valid retry matching the entire original fingerprint before the new comparison can run. Expired evidence still fails. Earlier dispatches cannot acquire a retroactive redelivery guarantee.
 
 Run `node --test test/sqlite.test.js test/recovery.test.js test/reconciliation.test.js` on a supported Node.js 24 checkout. The tests race workers, kill HTTP servers at seven checkpoints per policy and exercise the operator CLI against an independent loopback provider. The [evidence-use contract](conformance/post-capture-v1/README.md#evidence-use-and-retries) covers the underlying checks.
 
+### Optional Stripe sandbox verification
+
+The [sandbox-only adapter](examples/stripe-sandbox.mjs) and [integration test](examples/stripe-recovery.mjs) use Stripe's [test PaymentMethod](https://docs.stripe.com/testing) and [separate authorization and capture](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method). The integration test is opt-in. No external key or payment request is needed by the default suite or CI.
+
+Supply `STRIPE_SANDBOX_KEY` from a private [Stripe sandbox](https://docs.stripe.com/sandboxes) through a secure environment. Run `node examples/stripe-recovery.mjs` on Node.js 24. Each fresh run creates two synthetic USD 2.00 PaymentIntents, kills workers before and after capture, and compares the restarted ledger against both PaymentIntents and their charges. The queue clock simulates a 20-minute delay. Keep the resulting JSON private because it contains test object and request IDs.
+
+Only a matching test authorization with a full capturable balance, an uncaptured charge and zero received and captured amounts can prove non-capture on the first attempt. The adapter checks the authorization expiry and limits new capture to the first 23 hours, inside Stripe's [API v1 idempotency window](https://docs.stripe.com/api/idempotent_requests). It uses the same capture key and amount across attempts. It reserves authorization evidence separately and checks the receipt only after capture. Unknown state, a second uncertain attempt or expired authorization requires investigation. The example rejects live keys, uses a fixed endpoint and never reads a real card number. It is intentionally limited to this synthetic flow.
+
 ## Evidence and trust boundaries
 
-`evidenceCheck` requires a separate caller-provided evidence entry. `exactAmountCheck` compares canonical integer minor-unit strings and currency identifiers; no floating-point money conversion. Missing evidence fails closed. Caller-provided validators must be trusted, synchronous code; only literal true passes. Do not accept a tool's self-reported receipt as authenticated evidence. The caller must independently authenticate provider data and bind it to the operation. This library checks declared conditions, not factual truth, authorization, or cryptographic authenticity. It does not execute payments or network requests.
+`evidenceCheck` requires a separate caller-provided evidence entry. `exactAmountCheck` compares canonical integer minor-unit strings and currency identifiers; no floating-point money conversion. Missing evidence fails closed. Caller-provided validators must be trusted, synchronous code; only literal true passes. Do not accept a tool's self-reported receipt as authenticated evidence. The caller must independently authenticate provider data and bind it to the operation. This library checks declared conditions, not factual truth, authorization, or cryptographic authenticity. The pure checks perform no network I/O. The SQLite adapter calls the trusted handlers supplied by the application. The optional Stripe example sends test requests only.
 
 Examples are synthetic and provider-neutral. OpenAI Agents SDK, Claude Agent SDK and MCP adapters are planned; no official partnership or external adoption is claimed. The package is not yet published on npm. See ROADMAP.md and SECURITY.md.
 
