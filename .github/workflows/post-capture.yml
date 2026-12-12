@@ -1,0 +1,40 @@
+name: Post-capture evidence policies
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check the package
+        run: |
+          npm run build
+          npm run lint
+          npm test
+      - name: Test an offline install and the independent reference
+        run: |
+          archive=$(npm pack --ignore-scripts --silent)
+          consumer=$(mktemp -d)
+          npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "$PWD/$archive"
+          package="$consumer/node_modules/@minikwave/verification-core"
+          # Node strips TypeScript only outside node_modules.
+          kit="$consumer/post-capture-v1"
+          cp -R "$package/conformance/post-capture-v1" "$kit"
+          for policy in receipt-or-payment receipt-only; do
+            python3 "$kit/check.py" --policy "$policy" -- node "$package/examples/post-capture.mjs"
+            python3 "$kit/check.py" --policy "$policy" -- node "$kit/reference-cli.mjs"
+          done

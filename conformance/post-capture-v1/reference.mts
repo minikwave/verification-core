@@ -10,10 +10,16 @@ export interface CaptureDecision {
   failedChecks: ("amount" | "receipt")[];
 }
 
-export function verifyCapture(input: CaptureInput): CaptureDecision {
-  const amount = input.receipt?.amountMinor
-    ?? input.receipt?.capturedAmountMinor
-    ?? input.payment?.amountMinor;
+export type CapturePolicy = "receipt-or-payment" | "receipt-only";
+
+export function verifyCapture(input: CaptureInput, policy: CapturePolicy = "receipt-or-payment"): CaptureDecision {
+  if (policy !== "receipt-or-payment" && policy !== "receipt-only") {
+    throw new RangeError("Expected receipt-or-payment or receipt-only");
+  }
+  let amount = input.receipt?.amountMinor ?? input.receipt?.capturedAmountMinor;
+  if (amount == null && policy === "receipt-or-payment") {
+    amount = input.payment?.amountMinor;
+  }
   const failedChecks: CaptureDecision["failedChecks"] = [];
   const expected = input.expectedAmountMinor;
   if (typeof expected !== "string" || !/^(0|[1-9]\d*)$/.test(expected) || amount !== expected) {

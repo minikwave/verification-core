@@ -1,0 +1,7 @@
+{
+  "receipt-or-payment": {},
+  "receipt-only": {
+    "payment-alone": {"mayContinue": false, "failedChecks": ["amount", "receipt"]},
+    "payment-fallback": {"mayContinue": false, "failedChecks": ["amount"]}
+  }
+}

@@ -37,9 +37,21 @@ if (!decision.mayContinue) {
 - REVIEW: execution or required evidence could not be established.
 - Optional checks are reported; they never override required failures.
 
-The [post-capture conformance kit](conformance/post-capture-v1/README.md) includes synthetic JSON vectors, a standalone TypeScript reference, and a language-independent CI runner for fixed-price receipt and amount checks.
+## Does a payment record fill a missing receipt amount?
 
-To test the [package adapter](examples/post-capture.mjs) from this checkout, run `python conformance/post-capture-v1/check.py -- node examples/post-capture.mjs`.
+Use `decideCapture` after a successful fixed-price capture. First authenticate the records and bind them to the same transaction and currency. Choose the policy in trusted application code.
+
+```js
+import { decideCapture } from "@minikwave/verification-core";
+
+const input = { expectedAmountMinor: "200", receipt: {}, payment: { amountMinor: "200" } };
+decideCapture(input, "USD", "receipt-or-payment"); // { mayContinue: true, failedChecks: [] }
+decideCapture(input, "USD", "receipt-only");       // { mayContinue: false, failedChecks: ["amount"] }
+```
+
+Both policies require a receipt. `receipt-or-payment` preserves the original default. It uses a payment record only when both receipt amounts are missing or null. `receipt-only` ignores payment records. A conflicting amount on the receipt fails either policy, including a conflicting zero. An unknown policy throws a `RangeError`. The return value covers only the receipt and amount checks.
+
+The [post-capture kit](conformance/post-capture-v1/README.md) runs the same 16 inputs under both policies. It includes expected outcomes, a standalone TypeScript implementation and a Python runner for testing external tools.
 
 ## Evidence and trust boundaries
 

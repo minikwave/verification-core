@@ -52,4 +52,24 @@ function exactAmountCheck(id,key,expected){
   return evidenceCheck(id,key,v=>valid(v)&&v.amountMinor===amount&&v.currency===currency);
 }
 
-export { verifyOutcome, evidenceCheck, exactAmountCheck };
+// The caller has already bound the evidence to one operation and currency.
+function decideCapture(input, currency, policy = "receipt-or-payment") {
+  if (policy !== "receipt-or-payment" && policy !== "receipt-only") {
+    throw new RangeError("Expected receipt-or-payment or receipt-only");
+  }
+  const amountMinor = input.receipt?.amountMinor
+    ?? input.receipt?.capturedAmountMinor
+    ?? (policy === "receipt-or-payment" ? input.payment?.amountMinor : undefined);
+  const decision = verifyOutcome({
+    execution: { status: "succeeded", output: { ok: true } },
+    profile: { id: "post-capture", version: "1", checks: [
+      evidenceCheck("receipt", "receipt", receipt => receipt != null && typeof receipt === "object" && !Array.isArray(receipt)),
+      exactAmountCheck("amount", "captured", { amountMinor: input.expectedAmountMinor, currency }),
+    ] },
+    evidence: { receipt: input.receipt, captured: { amountMinor, currency } },
+  });
+  const failedChecks = decision.checks.filter(check => check.status !== "PASS").map(check => check.id).sort();
+  return { mayContinue: decision.mayContinue, failedChecks };
+}
+
+export { verifyOutcome, evidenceCheck, exactAmountCheck, decideCapture };
