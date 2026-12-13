@@ -12,7 +12,12 @@ import { observation } from "./lifecycle.mjs";
 import { fixture } from "./fixture.mjs";
 
 const offline = process.argv[3] === "--fixture";
-const root = offline ? "/data/verification-synthetic-v1" : "/data/verification-stripe-v1";
+// Each scope is a separate, explicitly authorized synthetic test with fresh charges.
+// Keep the same scope for seed, recovery and audit. Never use it to retry a payment.
+const selectors = process.argv.filter(x => x.startsWith("--experiment="));
+const scope = selectors[0]?.slice("--experiment=".length) ?? "v1";
+if (selectors.length > 1 || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(scope)) throw Error("Invalid test scope");
+const root = "/data/verification-" + (offline ? "synthetic-" : "stripe-") + scope;
 const file = root + "/work.sqlite", vault = root + "/temporary.bin";
 const hash = value => createHash("sha256").update(value).digest("hex").slice(0, 20);
 const log = (event, fields) => console.log("WATCH", JSON.stringify({ event, ...fields }));
@@ -83,6 +88,7 @@ async function main() {
   const retryMarker = root + "/provision-attempt";
   if (phase === "--temporary" && existsSync(file) && (!retry || existsSync(retryMarker))) {
     log("guarded", { dispatch: false });
+    // A guarded restart did not complete the drill. Require explicit evidence.
     return;
   }
   if (retry && !existsSync(file)) throw Error("guard");
