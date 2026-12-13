@@ -286,6 +286,10 @@ Run `node --test test/sqlite.test.js test/recovery.test.js test/reconciliation.t
 
 Use [openSqliteRefundWatch](examples/stripe-refunds/WATCH.md) from the SQLite entry point for a new refund workflow. It reserves before sending, keeps successful refunds in the scan set, records a compensating entry for a verified late failure and retains an owned review for unresolved money. The [Railway drill](examples/stripe-refunds/volume.mjs) reopens the same volume on separate deployments. The thresholds, approval boundary and test-only scope are documented in the guide.
 
+### Restore and review an alternative payout
+
+[Restore an independent snapshot and test the approval boundary](examples/stripe-refunds/RESTORE.md). The SQLite entry point exports `openSqlitePayoutReview`. It accepts only an assigned, verified failure. Two independent operators must participate. A separate, durable claim is required for one instruction. No money is sent. The case stays open until matching evidence of a completed payment arrives.
+
 ### Optional Stripe sandbox verification
 
 The [sandbox-only adapter](examples/stripe-sandbox.mjs) and [integration test](examples/stripe-recovery.mjs) use Stripe's [test PaymentMethod](https://docs.stripe.com/testing) and [separate authorization and capture](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method). The integration test is opt-in. No external key or payment request is needed by the default suite or CI.

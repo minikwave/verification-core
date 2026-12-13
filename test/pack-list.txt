@@ -27,6 +27,7 @@ package/examples/stripe-recovery.mjs
 package/examples/stripe-sandbox.mjs
 package/package.json
 package/src/adjustments.js
+package/src/alternate-payout.js
 package/src/capture-use.js
 package/src/index.d.ts
 package/src/index.js

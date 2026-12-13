@@ -141,3 +141,5 @@ export function openSqliteAdjustmentLedger(filename, order, policy = "receipt-on
 }
 
 export { openSqliteRefundWatch } from "./refund-watch.js";
+
+export { openSqlitePayoutReview } from "./alternate-payout.js";
