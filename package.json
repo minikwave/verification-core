@@ -39,6 +39,8 @@
     "examples/stripe-refunds/approval-fixture.mjs",
     "examples/stripe-refunds/quorum-test.mjs",
     "examples/stripe-refunds/recover-approved.mjs",
+    "examples/stripe-refunds/witness-client.mjs",
+    "examples/stripe-refunds/witness-test.mjs",
     "examples/stripe-refunds/PARTIALS.md",
     "examples/identity/directory.mjs",
     "examples/identity/verify.mjs",
