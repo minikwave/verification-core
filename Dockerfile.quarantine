@@ -1,0 +1,6 @@
+FROM node:24-bookworm-slim
+WORKDIR /check
+COPY package.json .
+COPY src ./src
+COPY examples/stripe-refunds ./examples/stripe-refunds
+CMD ["sh","-ec","node examples/stripe-refunds/review-restored.mjs --approval restore-20261213 && node --input-type=module -e 'process.setgroups([]);process.setgid(65534);process.setuid(65534);await import(\"./examples/stripe-refunds/quarantine-drill.mjs\")'"]
