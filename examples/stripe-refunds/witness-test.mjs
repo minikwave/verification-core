@@ -29,3 +29,5 @@ for(const changed of [{blob:"other"},{revision:6},{version:1},{publicHash:"chang
 await assert.rejects(release(async()=>{throw Error("offline");},4,blob));
 await assert.rejects(release(async()=>latest,2,blob));
 console.log("WITNESS_PASS signed nonce, digest, scope, rollback, rotation, stale writer, lost response held");
+
+await import("./witness-transport.mjs");

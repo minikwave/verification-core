@@ -38,6 +38,7 @@ package/examples/stripe-refunds/quorum-test.mjs
 package/examples/stripe-refunds/recover-approved.mjs
 package/examples/stripe-refunds/witness-client.mjs
 package/examples/stripe-refunds/witness-test.mjs
+package/examples/stripe-refunds/witness-transport.mjs
 package/examples/stripe-sandbox.mjs
 package/package.json
 package/src/adjustments.js
