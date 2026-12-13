@@ -99,3 +99,5 @@ function decideCapture(input, currency, policy = "receipt-or-payment", context) 
 }
 
 export { verifyOutcome, evidenceCheck, exactAmountCheck, decideCapture };
+
+export { createAdjustmentLedger } from "./adjustments.js";

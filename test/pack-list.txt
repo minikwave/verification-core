@@ -1,6 +1,8 @@
 package/LICENSE
 package/README.md
 package/SECURITY.md
+package/conformance/order-adjustment-v1/README.md
+package/conformance/order-adjustment-v1/scenarios.json
 package/conformance/post-capture-v1/README.md
 package/conformance/post-capture-v1/adapter.py
 package/conformance/post-capture-v1/binding-cases.json
@@ -24,6 +26,7 @@ package/examples/review-host.mjs
 package/examples/stripe-recovery.mjs
 package/examples/stripe-sandbox.mjs
 package/package.json
+package/src/adjustments.js
 package/src/capture-use.js
 package/src/index.d.ts
 package/src/index.js

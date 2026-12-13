@@ -1,0 +1,30 @@
+FROM python:3.12-slim AS issuer
+WORKDIR /grade
+COPY conformance/order-adjustment-v1/scenarios.json examples/woocommerce-adjustments/batch.py ./
+ARG RAILWAY_GIT_COMMIT_SHA
+RUN test -n "${RAILWAY_GIT_COMMIT_SHA:-local}" && python -I -B batch.py issue
+
+FROM php:8.3-cli-bookworm AS tool
+WORKDIR /tool
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+COPY examples/woocommerce-adjustments/fetch.py ./
+RUN python3 -I -B fetch.py
+COPY examples/woocommerce-adjustments/gateway.php examples/woocommerce-adjustments/client.py ./
+COPY --from=issuer /grade/requests.jsonl ./
+RUN mkdir /out && chown 65534:65534 /out
+USER 65534:65534
+RUN test "$(find /tool -type f | wc -l)" = 8 && php -n -v && python3 -V && \
+    echo 'ADJUST INPUT ONLY 4 WooCommerce files, 3 client files and unlabeled requests' && \
+    python3 -I -B client.py /out/responses.jsonl < requests.jsonl
+
+FROM issuer AS reviewer
+COPY --from=tool /out/responses.jsonl ./
+RUN python -I -B batch.py review && printf 'Adjustments PASS %s\n' "${RAILWAY_GIT_COMMIT_SHA:-local}" > /passed
+
+FROM scratch AS export
+COPY --from=reviewer /grade/report.json /grade/requests.jsonl /grade/responses.jsonl /
+
+FROM busybox:1.37
+COPY --from=reviewer /passed /passed
+USER 65534:65534
+CMD ["cat", "/passed"]

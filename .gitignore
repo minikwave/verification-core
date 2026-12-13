@@ -5,3 +5,4 @@ node_modules/
 coverage/
 
 /examples/woocommerce/wc/
+/examples/woocommerce-adjustments/wc/
