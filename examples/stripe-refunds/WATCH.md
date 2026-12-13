@@ -43,7 +43,7 @@ The amount in entries is the signed amount refunded, in minor units. A compensat
 
 ## Tests
 
-Run `node --test test/refund-watch.test.js` from the checkout. The suite uses a controlled clock for 24 hours and 30 days. It tests a stale reader, identity collisions, multiple partials, a forced SQLite rollback and repeated failure notifications. The package check repeats the suite after installing the tarball.
+Run `node --test test/refund-watch.test.js` from the checkout. The suite uses a controlled clock for 24 hours and 30 days. It tests a stale reader, identity collisions, multiple partials, a forced SQLite rollback and repeated failure notifications. Run `node examples/stripe-refunds/race.mjs` for an eight-process contention test. The package check repeats both after installing the tarball.
 
 ## Railway replacement exercise
 
