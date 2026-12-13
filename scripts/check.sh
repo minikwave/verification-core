@@ -7,6 +7,7 @@ npm run build
 npm run lint
 npm test
 node examples/stripe-refunds/offline.mjs
+node examples/stripe-refunds/scan-check.mjs
 
 consumer=$(mktemp -d)
 trap 'rm -rf "$consumer"' EXIT
@@ -36,8 +37,9 @@ node --test "$consumer"/test/*.test.mjs
 cp examples/stripe-refunds/race.mjs "$consumer/race.mjs"
 node "$consumer/race.mjs"
 mkdir -p "$consumer/approval"
-cp examples/stripe-refunds/quarantine-drill.mjs examples/stripe-refunds/approval-drill.mjs examples/stripe-refunds/snapshot.mjs examples/stripe-refunds/journal.mjs "$consumer/approval/"
+cp examples/stripe-refunds/recover-copy.mjs examples/stripe-refunds/quarantine-drill.mjs examples/stripe-refunds/approval-drill.mjs examples/stripe-refunds/snapshot.mjs examples/stripe-refunds/journal.mjs "$consumer/approval/"
 node "$consumer/approval/quarantine-drill.mjs"
+node "$consumer/approval/recover-copy.mjs"
 node "$consumer/approval/approval-drill.mjs"
 echo "REFUND_WATCH_PASS installed 24h, 30d, partial, conflict, rollback, replay, late failure"
 # Reopen the packaged ledger at every step. Workers resolve the installed package too.

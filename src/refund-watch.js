@@ -1,4 +1,4 @@
-import { assertRefundLedger } from "./refund-integrity.js";
+import { assertRefundLedger, refundGuard } from "./refund-integrity.js";
 import { DatabaseSync } from "node:sqlite";
 import { initialAdjustment, adjust } from "./adjustments.js";
 
@@ -53,17 +53,19 @@ export function openSqliteRefundWatch(filename, { reviewAfterMs = 86400000, cloc
     `);
   } catch (e) { db.close(); throw e; }
 
+  const guard = refundGuard(db);
   function atomic(fn) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      assertRefundLedger(db);
+      guard.verify();
       const now = clock();
       if (!Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(now + reviewAfterMs)) throw Error("Invalid clock");
       const result = fn(now);
-      assertRefundLedger(db);
+      guard.verify();
       db.exec("COMMIT");
       return result;
     } catch (e) {
+      guard.invalidate();
       if (db.isTransaction) db.exec("ROLLBACK");
       throw e;
     }
@@ -76,7 +78,9 @@ export function openSqliteRefundWatch(filename, { reviewAfterMs = 86400000, cloc
     if (previous && previous.resolved === null && previous.reason === reason) return;
     run(`INSERT INTO rw_cases(op,reason,opened) VALUES(?,?,?)
       ON CONFLICT(op) DO UPDATE SET reason=excluded.reason, resolved=NULL,
+      owner=CASE WHEN resolved IS NULL THEN owner ELSE NULL END,
       opened=CASE WHEN resolved IS NULL THEN opened ELSE excluded.opened END`, op, reason, now);
+    if (previous && previous.resolved !== null) history(op, now, "reopened");
     history(op, now, "review:" + reason);
   }
   function resolve(op, now) {

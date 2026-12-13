@@ -145,3 +145,5 @@ export { openSqliteRefundWatch } from "./refund-watch.js";
 export { openSqlitePayoutReview } from "./alternate-payout.js";
 
 export { verifyRefundSnapshot } from "./refund-integrity.js";
+
+export { planRefundRecovery, releaseRefundCopy } from "./refund-recovery.js";

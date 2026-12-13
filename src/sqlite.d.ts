@@ -156,3 +156,30 @@ export declare function openSqlitePayoutReview(filename:string, authority:Payout
 
 /** Throws ERR_REFUND_QUARANTINED on inconsistent refund evidence. */
 export declare function verifyRefundSnapshot(filename: string): true;
+
+export type RecoveryStatement = {
+  merchant:string; reference:string; complete:true; observedAt:number; transactionId:string;
+  currency:string; orderId:string; paidMinor:string; netMinor:string;
+  refunds:ReadonlyArray<{
+    operationId:string; adjustmentId:string; evidenceId:string; refundId:string;
+    transactionId:string; currency:string; amountMinor:string;
+  } & ({status:"succeeded"} | {status:"failed"; failureId:string; reason:string; failedAt:number})>;
+};
+export type RefundReader = {
+  merchant:string; epoch:string; clock?:()=>number; readVerifiedStatement():RecoveryStatement;
+};
+export type RecoveryAuthority = RefundReader & {
+  liveApproval(role:"reviewer"|"approver", digest:string): {
+    role:"reviewer"|"approver"; digest:string; approved:boolean; active:boolean;
+    at:number; actor:string; session:string;
+  } | null;
+  claimOnce(record:Readonly<{key:string;binding:string;digest:string;copy:string;reviewer:string;approver:string}>):
+    "first"|"resume"|"blocked";
+};
+export declare function planRefundRecovery(file:string, host:RefundReader):Readonly<{
+  merchant:string; epoch:string; source:string; reference:string; orderId:string; transactionId:string;
+  currency:string; paidMinor:string; priorMinor:string; netMinor:string; op:string; refundId:string;
+  amount:string; failureId:string; reason:string; failedAt:number; evidence:string; digest:string;
+}>;
+export declare function releaseRefundCopy(file:string, destination:string, digest:string, host:RecoveryAuthority):
+  {digest:string; copy:string; key:string; netMinor:string};

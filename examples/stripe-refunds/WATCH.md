@@ -64,3 +64,7 @@ The [Stripe test payment methods](https://docs.stripe.com/testing#refunds) model
 If the CLI is rate limited, do not count a guarded restart as a completed experiment. Wait for the provider's limit to clear. A previously empty initialization may be retried once by adding --retry-empty after the email. The runner refuses any stored credential, fixture row or refund history. As an alternative to the CLI, pass --test-key in place of the email and privately supply STRIPE_SANDBOX_KEY only for the seed deployment. The same test-only checks and data isolation apply. Never pass a key as a command argument.
 
 For a new set of fresh synthetic payments only, the three commands accept the same optional --experiment=NAME flag after the other arguments. Use a non-secret name with lowercase letters, digits or hyphens (up to 32 characters). Preserve the scope through all three deployments. Changing it does not recover an existing experiment.
+
+### Reopened cases
+
+An unresolved case retains its owner across repeated observations. A new failure after resolution reopens the case without an owner. The previous assignment stays in history. Require a fresh claim by an authorized operator before proposing any alternative payout. This rule applies to new transitions and leaves existing open cases intact.
