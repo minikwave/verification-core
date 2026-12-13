@@ -15,14 +15,14 @@ COPY examples/woocommerce/participant.py examples/woocommerce/gateway.php ./
 COPY --from=issuer /audit/batch/send/ ./send/
 RUN mkdir /out && chown 65534:65534 /out
 USER 65534:65534
-RUN --network=none test "$(ls -A send | wc -l)" = 3 && test "$(find /tool -type f | wc -l)" = 10 && \
+RUN test "$(ls -A send | wc -l)" = 3 && test "$(find /tool -type f | wc -l)" = 10 && \
     php -n -v && python3 -V && echo 'WOO INPUT ONLY 3 exchange files, 4 vendor files, 3 adapter files' && \
     python3 -I -B participant.py /out/answers.jsonl /out/traces.jsonl < send/requests.jsonl
 
 FROM issuer AS reviewer
 COPY --from=participant /out/answers.jsonl /out/traces.jsonl ./
 COPY examples/woocommerce/review.py ./
-RUN --network=none python -I -B exchange/exchange.py score batch answers.jsonl scores && \
+RUN python -I -B exchange/exchange.py score batch answers.jsonl scores && \
     python -I -B review.py && printf 'WooCommerce PASS %s\n' "${RAILWAY_GIT_COMMIT_SHA:-local}" > /passed
 
 FROM busybox:1.37

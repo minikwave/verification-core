@@ -30,7 +30,7 @@ def milliseconds(x):
 def notify(total, gross, currency, txn, receiver="merchant@example.invalid", key="synthetic-order"):
     payload = dict(total=dollars(total), gross=dollars(gross), currency=currency,
                    txn=txn, receiver=receiver, key=key)
-    child = subprocess.run(["php", "-n", str(HERE / "gateway.php")], input=json.dumps(payload),
+    child = subprocess.run(["php", "-n", "-d", "allow_url_fopen=0", str(HERE / "gateway.php")], input=json.dumps(payload),
                            text=True, capture_output=True, timeout=10, check=True)
     if child.stderr:
         raise RuntimeError("PHP diagnostic")
