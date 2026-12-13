@@ -120,7 +120,7 @@ async function main(){
     assert.equal(prior.posted,2);assert.equal(prior.net,"500");
     watch=openSqliteRefundWatch(file);
     assert.equal(watch.entries().length,1);
-    for(let i=0;i<inputs.length;i++)assert.equal(await registry.reserve(operation(i),i),false);
+    for(let i=0;i<inputs.length;i++)assert.equal(await registry.reserved(operation(i),i),true);
     const restored=await project(3);
     assert.deepEqual(restored,{added:1,reused:2,rebuilt:2,entries:3,net:"650"});
     watch.close();watch=openSqliteRefundWatch(file);

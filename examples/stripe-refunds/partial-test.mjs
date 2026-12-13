@@ -48,6 +48,13 @@ try {
     await assert.rejects(project(3,bad));
     assert.equal(watch.entries().length,1);assert.equal(postings.size,2);
   }
+  for(const key of ["currency","orderId","transactionId","amountMinor","action","adjustmentId","evidenceId"]){
+    const copy=structuredClone(inputs);
+    copy[2].receipt[key]=key==="evidenceId"?copy[0].receipt[key]:"other";
+    const changed=history(3);changed.refunds[0].metadata=metadata(order,copy[2]);
+    await assert.rejects(projectPartials({watch,order,merchant:"store1",inputs:copy,history:changed,registry}));
+    assert.equal(postings.size,2);assert.equal(watch.entries().length,1);
+  }
   await assert.rejects(project(3,history(3),{async record(){throw Error("offline");}}));
   assert.equal(watch.entries().length,1);
   // A crash between stores must not hide an unfinished local update.
@@ -55,9 +62,18 @@ try {
     await registry.record(rows);throw Error("lost response");
   }}));
   assert.equal(postings.size,3);assert.equal(watch.entries().length,1);
-  assert.deepEqual(await project(3),{added:0,reused:3,rebuilt:2,entries:3,net:"650"});
+  const onDisk=watch;
+  const interruption=Error("interrupted between writes");
+  watch={...onDisk,reserve(o,i){
+    if(i===inputs[2])throw interruption;
+    return onDisk.reserve(o,i);
+  }};
+  await assert.rejects(project(3),e=>e===interruption);
+  watch=onDisk;assert.equal(watch.entries().length,2);
+  watch.close();watch=openSqliteRefundWatch(backup);
+  assert.deepEqual(await project(3),{added:0,reused:3,rebuilt:1,entries:3,net:"650"});
   watch.close();watch=openSqliteRefundWatch(backup);
   assert.equal((await project(3)).rebuilt,0);
   assert.deepEqual(watch.sweep(),[]);
-  console.log("PARTIAL_PASS 12 conflicts, registry outage, lost commit reply, rebuilt 2, replay 0, total 650");
+  console.log("PARTIAL_PASS 12 provider + 7 receipt conflicts, outage, lost commit, rebuilt 1+1, replay 0, total 650");
 } finally {watch.close();rmSync(root,{recursive:true,force:true});}

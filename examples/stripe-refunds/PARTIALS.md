@@ -46,3 +46,13 @@ On an aborted run revoke the test key and retire the wrapping secret. Do
 not use a real key. Delayed failures and pending refunds require the
 separate watch workflow. No simultaneous loss of PostgreSQL and Stripe
 history was tested.
+
+## Run the installed fixture
+
+From a consumer directory, run:
+
+```sh
+node node_modules/@minikwave/verification-core/examples/stripe-refunds/partial-test.mjs
+```
+
+This offline fixture needs Node SQLite, with Node 24 recommended. It creates and cleans up a temporary ledger. It requires no key or network. The SQL registry uses a dedicated pg client, not a connection pool that changes sessions between queries. Use one connection per active transaction. The included registry is scoped to the QA schema. The opt-in provider harness and its credential setup are available only in the repository. No service process runs on install.
