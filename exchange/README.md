@@ -37,6 +37,22 @@ The reviewer runs the local checker against returned data using a fixed local lo
 
 The two policy reports and pair.json contain fixed fixture IDs and result codes. exchange.json records the file digests. Keep raw responses private. The pair checker establishes internal consistency only. Re-run scoring from the original response file before relying on a contribution. Report the tool revision, runtime, checkout revision, input hash, counts, and first differing synthetic ID. A second maintainer should issue a new round independently and compare the two policy summaries. Do not claim adoption or production payment safety based on these fixtures.
 
+## Audit a saved result and compare independent rounds
+
+Keep the original responses.jsonl bytes and the complete score folder. The standard-library audit runs locally without executing any adapter. It rechecks the original requests, all returned decisions, both policy reports, the summary and the receipt. It works with the original exchange v1 format. It reads raw responses in private and emits only digests, public fixture identifiers, positions and fixed difference categories.
+
+```sh
+python3 -I -B exchange/audit.py round-01 responses.jsonl results-01
+python3 -I -B exchange/audit.py round-01 responses.jsonl results-01 --other round-02 other.jsonl results-02 --out review.json
+```
+
+Issue a fresh round for a second run. Keep both rounds on the same trusted kit revision. Resubmitting the same round under a different file name is rejected. Answer order may differ across runs. Each saved score must still match its own original response bytes. Do not edit, reformat or reorder a response file after scoring.
+
+- Inspect **all_passed** for agreement with the published rules. **same_decisions** compares the two runs with each other, including cases where both fail. Equal totals alone cannot establish this.
+- The **changed** list compares actual decisions across rounds. Each run also lists **mismatches** against its own expectations. Step numbers start at 1. **gate** means the continuation decision changed, **checks** means the diagnostic list changed (order ignored), **use** means the reuse classification changed. No contributor error text is echoed.
+- Exit 0 means every decision passed. Exit 1 means the records are internally consistent but one or more decisions failed. Exit 2 means the audit could not be verified, the rounds were reused or the output path already existed. Never interpret an audit error as an empty difference.
+- The files are unsigned. Protect the original submissions independently. Matching runs do not establish the identity of contributors, who ran a tool, or whether real payments settled.
+
 ## Railway test
 
-The issuer stage contains the checker and fixtures. A fresh Ruby stage receives only the send/ files and test/participant.rb, a standard-library test client. It receives no answer files, policy overrides or verification-core runtime. A separate grading stage replays the data and forces the fallback policy for both profiles as a negative control. The regular package and reference tests run separately. This is a maintained interoperability test. Independent human verification remains open.
+The issuer stage contains the checker and fixtures. A fresh Ruby stage receives only the send/ files and test/participant.rb, a standard-library test client. It receives no answer files, policy overrides or verification-core runtime. A separate grading stage replays the data and forces the fallback policy for both profiles as a negative control. A second, separate Go client receives a fresh round and only the transport bridge. The audit compares the original reply files and detects a second-step divergence even when both totals and public case summaries agree. The regular package and reference tests run separately. This is a maintained interoperability test. Independent human verification remains open.
