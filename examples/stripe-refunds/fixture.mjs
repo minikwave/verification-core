@@ -9,6 +9,7 @@ export function fixture(root, recovering) {
   const calls = { intents: 0, refunds: 0, reads: 0 };
   return {
     calls,
+    close:()=>db.close(),
     async create(orderId) {
       if (recovering) throw Error("Unexpected create");
       const n = ++calls.intents;
