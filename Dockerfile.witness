@@ -1,0 +1,9 @@
+FROM quay.io/openbao/openbao:2.7.2 AS keyserver
+USER root
+RUN cp "$(command -v bao)" /tmp/bao
+FROM node:24-alpine
+COPY --from=keyserver /tmp/bao /usr/local/bin/bao
+RUN bao version
+COPY examples/stripe-refunds/witness-service.mjs /opt/witness.mjs
+USER node
+ENTRYPOINT ["node","/opt/witness.mjs"]
