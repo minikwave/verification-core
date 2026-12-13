@@ -63,7 +63,9 @@ def main():
             flags = {"completed": "C", "held": "H", "unmapped": "-"}
             seq = ["".join(flags[p[i]] for p in pairs) for i in (0, 1)]
             final = "".join("Y" if step["mayContinue"] else "N" for step in decisions)
-            print("WOO CASE", policy, label, *seq, final)
+            codes = {"first-use": "F", "retry": "T", "rejected": "R", None: "-"}
+            use = "".join(codes[step.get("use")] for step in decisions)
+            print("WOO CASE", policy, label, *seq, final, use)
         require(sum(raw.values()) == 52 and counts["steps"] == 75)
         require(counts["native"] > 0 and counts["extra"] > 0 and counts["veto"] > 0)
         require((counts["fallback"] > 0) == (policy == "receipt-or-payment"))
@@ -73,6 +75,8 @@ def main():
         print("WOO STEPS", policy, "total", counts["steps"], "php", counts["php"],
               "supplemented", counts["fallback"], "held", counts["veto"], "extraStops", counts["extra"])
         print("WOO FULL", policy, "52/52")
+    with Path("audit.json").open("x") as out:
+        json.dump(summary, out, sort_keys=True)
     with Path("review.json").open("x") as out:
         json.dump(dict(audit=summary, cases=detail), out, sort_keys=True)
     print("WOO REQUESTS", summary["requests_sha256"])

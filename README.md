@@ -10,6 +10,8 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Exchange input and result files](exchange/README.md) to compare both evidence policies without sharing a verifier. A reviewer issues 104 synthetic requests. The developer only needs the input file, [decision contract](exchange/CONTRACT.md) and license. Return decisions from any language. The reviewer scores both policies without executing contributor code. [Audit two rounds](exchange/README.md#audit-a-saved-result-and-compare-independent-rounds) to pinpoint a changed decision, diagnostic or retry classification even when the scores match.
 
+Run the [WooCommerce PayPal IPN experiment](examples/woocommerce/README.md) to separate the gateway’s native decision from the application’s amount, identity and evidence-use checks. It uses a fresh input-only participant and an independent scoring stage.
+
 ## Quickstart (Node.js 20+)
 
 ```sh
