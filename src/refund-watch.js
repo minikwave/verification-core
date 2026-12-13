@@ -38,6 +38,9 @@ export function openSqliteRefundWatch(filename, { reviewAfterMs = 86400000, cloc
       CREATE TABLE IF NOT EXISTS rw_cases(
         op TEXT PRIMARY KEY, reason TEXT NOT NULL, opened INTEGER NOT NULL, owner TEXT, resolved INTEGER
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS rw_alternate_settlements(
+        op TEXT PRIMARY KEY, payment_ref TEXT UNIQUE NOT NULL, proposal TEXT UNIQUE NOT NULL, at INTEGER NOT NULL
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS rw_history(
         seq INTEGER PRIMARY KEY, op TEXT NOT NULL, at INTEGER NOT NULL, event TEXT NOT NULL
       ) STRICT;
@@ -135,7 +138,9 @@ export function openSqliteRefundWatch(filename, { reviewAfterMs = 86400000, cloc
       if (status === "failed" && job.status === "succeeded")
         run("INSERT INTO rw_entries VALUES(?, 'reversal', ?, ?)", op, "-" + input.amountMinor, now);
     }
-    if (terminal(status) || status === "requires_action") flag(op, now, status);
+    if (status === "failed" && one("SELECT 1 FROM rw_alternate_settlements WHERE op=?",op))
+      resolve(op,now);
+    else if (terminal(status) || status === "requires_action") flag(op, now, status);
     else if (status === "succeeded") resolve(op, now);
     else if (job.deadline <= now) flag(op, now, "overdue");
     return status;

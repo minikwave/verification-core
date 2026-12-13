@@ -1,0 +1,38 @@
+# Backup, restore and review of an alternative payout
+
+The host decides whether another payment is lawful and appropriate. This module emits at most one instruction per durable, externally registered refund key under the contract below. It does not transfer money, contact a provider or establish the identity of a recipient. Use the SQLite refund watch first. Keep one merchant per file.
+
+## Restore procedure
+
+1. Pause dispatchers, payment workers and automatic retries. Keep read access to the outside provider and release registry. Do not back up temporary credentials. Record the volume, service, last provider observation, open cases and an independent digest.
+2. Back up the intended volume with the platform. For the Railway synthetic fixture only, run `node examples/stripe-refunds/restore-probe.mjs --mark` after backup completion. It writes a single exclusive marker next to the test file. Select `--probe` for subsequent checks. Both use the Stripe recovery image, require the /data mount and start as root only to drop privileges. Never point the fixture at a production ledger.
+3. Inspect the staged restore. Limit it to creation of a new volume and switching the intended service mount. Keep the original volume detached. Probe the restored volume read-only. Verify the marker is absent, the experiment and historical digest match, the original volume is retained and SQLite integrity checks pass. A post-backup record can be missing even if SQLite is healthy.
+4. Change the host-controlled approval epoch outside the restored data. Require fresh approval. Check all newer provider activity, alternative payouts, uncertain sends and independent registry records. Reconstruct post-backup events and reconcile them before enabling dispatch. A clean snapshot alone cannot prove current balances.
+
+For a portable application backup, run these commands on Node 24.22 or newer with private paths and fresh destinations. The second command takes the exact digest retained separately after the first one.
+
+```sh
+node examples/stripe-refunds/snapshot.mjs backup /data/watch.sqlite /private/watch.backup
+node examples/stripe-refunds/snapshot.mjs restore /private/watch.backup /private/restored.sqlite "$TRUSTED_SHA256"
+node examples/stripe-refunds/approval-drill.mjs
+```
+
+The utility uses the SQLite online backup API, checks database integrity, publishes by exclusive hard link within the target directory, and refuses overwrites, changed hashes and unexpected sidecars. Protect and encrypt backups at rest and keep a copy away from the source volume. Restore creates a new candidate file, never a live cutover. Protect the parent directory against concurrent writers and symlinks. Verify separately that the chosen snapshot belongs to the intended merchant. No retention schedule is installed.
+
+## Approval contract
+
+Use `openSqlitePayoutReview(filename, authority)` from `@minikwave/verification-core/sqlite`. See the installed declarations in `src/sqlite.d.ts`. The host must provide synchronous, authenticated lookups and short local transactions. Use a refreshed trusted projection for network-backed data. Do not perform payment network calls inside a callback.
+
+- `epoch` is a host-controlled generation outside the backup. Rotate on every restore. `resolveOperator` resolves an opaque credential to an authenticated actor, role and non-secret session ID. `isSessionActive` must verify the current role, session status and expiry. Never use the credential as the session ID.
+- `verifyFailure` must independently resolve the original payment, refund, failure balance transaction, eligibility, destination and evidence. Compare authenticated records to every field of the intent. Never echo user input to satisfy this callback. Use opaque, immutable references in place of bank details, secrets and customer data.
+- `claimOnce` atomically reserves the stable key in a durable registry **outside the restore boundary**. Preserve it indefinitely for the payment lifetime. Return `first` only to the caller that created a new reservation. All other responses, errors, races and timeouts yield no instruction. If the registry can roll back with SQLite this guarantee does not hold. Never delete a reservation to retry. Resolve an uncertain handoff using independent records.
+- `lookupPayment` retrieves verified payment evidence by stable key, including the original immutable intent, payment reference, success status and observation time. The business integration must verify provider authenticity and prevent other payment routes from bypassing the same registry.
+
+## Steps
+
+1. The assigned reviewer calls `propose(operationId, credential, destinationRef, evidenceRef)`. Only a matching failed refund with an open case, an established failure transaction and no outstanding conflict qualifies. Pending, missing and successful refunds cannot be used.
+2. A different approver calls `review(proposal, credential)` to inspect the exact instruction, then `decide(proposal, credential, "approve")` or `"reject"`. Check amount, currency, order, transaction, refund, failure, recipient and evidence. Proposals expire five minutes after creation. A restored or expired proposal can be replaced after a fresh review.
+3. The same approving session calls `reserve(proposal, credential)`. Check both sessions, eligibility, evidence freshness, generation and binding again. Only `code === "reserved"` with a non-null instruction allows the host to proceed through its own approved payment system. Use the stable key and idempotent delivery. A crash after the outside claim calls for investigation, never blind resend.
+4. The reviewer calls `confirm(proposal, credential)`. Close the case only after a matching, current successful payment. A recorded failure reversal is preserved separately. `history(operationId, credential)` exposes the audit events to authenticated approvers.
+
+The drill uses synthetic role and payment evidence and a separate local SQLite file as the outside registry. It snapshots an approved but unused proposal, consumes it on the original ledger, restores the earlier image and repeats the request. The changed epoch invalidates the old approval and the registry blocks a second instruction even after fresh approval. No real transfer occurs.

@@ -31,3 +31,10 @@ import { openSqliteRefundWatch } from "@minikwave/verification-core/sqlite";
 const watch = openSqliteRefundWatch("watch.sqlite", { reviewAfterMs: 60000 });
 watch.sweep();
 watch.close();
+
+import { openSqlitePayoutReview } from "@minikwave/verification-core/sqlite";
+const review = openSqlitePayoutReview("watch.sqlite", {
+  epoch:"fixture", resolveOperator:()=>null, isSessionActive:()=>false,
+  verifyFailure:()=>null, claimOnce:()=>"unknown", lookupPayment:()=>null,
+});
+review.close();

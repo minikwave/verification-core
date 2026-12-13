@@ -121,3 +121,35 @@ export declare function openSqliteRefundWatch(filename: string,
   history(): { seq: number; op: string; event: string; at: number }[];
   close(): void;
 };
+
+export type AlternatePayoutIntent = Readonly<{
+  key: string; operationId: string; adjustmentId: string; orderId: string; transactionId: string;
+  refundId: string; failureId: string; currency: string; amountMinor: string;
+  evidenceId: string; destinationRef: string; evidenceRef: string;
+}>;
+export type PayoutAuthority = {
+  epoch: string;
+  clock?: () => number;
+  resolveOperator: (credential: string) => (ReviewOperator & {sessionId:string}) | null | undefined;
+  isSessionActive: (user: ReviewOperator & {sessionId:string}) => boolean;
+  verifyFailure: (intent: AlternatePayoutIntent) => (AlternatePayoutIntent & {
+    status:"failed"; eligible:boolean; verifiedAt:number
+  }) | null;
+  claimOnce: (intent: AlternatePayoutIntent) => "first" | "existing" | "unknown";
+  lookupPayment: (key:string) => (AlternatePayoutIntent & {
+    paymentRef:string; status:string; verifiedAt:number
+  }) | null;
+};
+export declare function openSqlitePayoutReview(filename:string, authority:PayoutAuthority): {
+  propose(op:string, credential:string, destinationRef:string, evidenceRef:string):string;
+  review(proposal:string, credential:string):AlternatePayoutIntent;
+  decide(proposal:string, credential:string, decision:"approve"|"reject"):"approved"|"rejected";
+  reserve(proposal:string, credential:string):{
+    code:"reserved"|"reconcile"|"replay"; instruction:AlternatePayoutIntent|null
+  };
+  confirm(proposal:string, credential:string):"hold"|"confirmed";
+  history(op:string, credential:string):Array<{
+    seq:number; proposal:string; actor:string; event:string; reason:string; at:number; intent:AlternatePayoutIntent
+  }>;
+  close():void;
+};
