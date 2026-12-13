@@ -2,6 +2,14 @@
 
 The host decides whether another payment is lawful and appropriate. This module emits at most one instruction per durable, externally registered refund key under the contract below. It does not transfer money, contact a provider or establish the identity of a recipient. Use the SQLite refund watch first. Keep one merchant per file.
 
+## Admission before any worker starts
+
+Run `verifyRefundSnapshot(filename)` from the SQLite export on the isolated image. A return value of `true` only establishes internal consistency. Quarantine the entire file on **any** failure. Keep the source, independent digest and external records. Alert outside this database. Never automatically trim, offset, reverse or replay the excess. Do not open a new empty file in place of a rejected restore.
+
+The backup example checks the temporary copy before publishing a destination. Opening the watch or payout review checks the ledger before schema writes. Both check again within write transactions. Inconsistent evidence throws `ERR_REFUND_QUARANTINED` even for an existing handle receiving a duplicate. Admission groups postings by operation and order in integer minor units. Only a recorded failure with matching offsetting entries cancels an earlier successful refund. Confirmed alternate settlements consume the balance. Pending commitments must fit too. These scans scale with ledger size. Stop all processes before replacing a database file.
+
+Run `node examples/stripe-refunds/quarantine-drill.mjs` for synthetic restores. The drill edits only its own temporary fixtures.
+
 ## Restore procedure
 
 1. Pause dispatchers, payment workers and automatic retries. Keep read access to the outside provider and release registry. Do not back up temporary credentials. Record the volume, service, last provider observation, open cases and an independent digest.
