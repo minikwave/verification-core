@@ -56,3 +56,54 @@ node node_modules/@minikwave/verification-core/examples/stripe-refunds/partial-t
 ```
 
 This offline fixture needs Node SQLite, with Node 24 recommended. It creates and cleans up a temporary ledger. It requires no key or network. The SQL registry uses a dedicated pg client, not a connection pool that changes sessions between queries. Use one connection per active transaction. The included registry is scoped to the QA schema. The opt-in provider harness and its credential setup are available only in the repository. No service process runs on install.
+
+## Losing both stores
+
+For a dual restore use the repository-only dual-loss.mjs harness. The normal
+registry refuses missing dispatch rows. Only rebuildApprovedPartials can reconstruct
+them under the following contract.
+
+* Freeze all senders. Restore into separate, isolated candidates. Keep the
+  original storage for forensics. Never restore a shared database in place.
+* Keep a complete, authenticated manifest of approved operations outside the
+  failure domain **before** the first dispatch. This fixture encrypts it and
+  each pg_dump archive using independent nonces, with run and artifact type
+  bound as authenticated data. Keep the wrapping key outside the backups.
+* Compare the ledger hash and volume identity. Only restore a trusted dump
+  into a fresh PostgreSQL database. Validate the payment, complete paginated
+  list and each refund detail with the sandbox provider. Never treat amounts
+  alone as proof. The recovery function trusts its caller to authenticate
+  both the manifest and the provider history.
+* Missing, pending, conflicting, duplicate or additional refunds put the
+  entire order on hold. Keep the original work queue and escalate absent
+  results. Stripe cannot reveal intent that never reached it. Never infer
+  that a missing result permits resending, even after an idempotency key expires.
+* Rebuild only a dispatch matched to a confirmed refund. The missing dispatch
+  and the posting commit together. Re-run reconciliation if interrupted before
+  finishing the SQLite projection. Publish only after identifiers, counts,
+  balance, no outstanding work and zero provider writes have been verified.
+
+The Railway exercise uses a disposable PostgreSQL 15 cluster in the test
+container, a mounted SQLite volume, and a private, independent archive
+database. The archive is not a live replica. Use a unique dr- identifier
+followed by 14 lowercase hex digits, VC_DR_ARCHIVE (private QA archive URL)
+and VC_DR_WRAP (32 random bytes encoded in hex) as ephemeral variables.
+Start the local cluster with Unix socket access only and run as the QA image
+entrypoint. No payment requests occur in build steps.
+
+1. Run `node examples/stripe-refunds/dual-loss.mjs --temporary CONTACT RUN`
+   in verification-core-checks. Wait for DUAL_BACKUP_READY after 200 cents
+   and make a Railway /data backup. Wait for completion.
+2. Deploy `--advance - RUN` on the original volume. A fresh cluster takes
+   the first dump, refunds 300, saves the second dump, then refunds 150.
+   DUAL_RESTORE_READY requires three records in both stores.
+3. Replace only the QA volume from step 1 and recycle the container. The new
+   empty cluster restores the 500-cent dump while the volume starts at 200.
+   The phase fence permits reconciliation only. Seven conflicting histories
+   must leave both candidates unchanged. DUAL_RESTORED requires three unique
+   refunds totaling 650 and zero resends. A subsequent `--audit - RUN` on
+   another fresh cluster validates the resulting dump without Stripe.
+4. Remove ephemeral credentials. The final archive contains only the test
+   registry with hashed identities. This demonstrates isolated recovery, not
+   failover of a live database. Quarantine unexpected phase or digest changes.
+   Aborted exercises need manual review. Never reset their phase to send.
