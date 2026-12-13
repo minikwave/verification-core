@@ -59,3 +59,41 @@ export type CapturePolicy = "receipt-or-payment" | "receipt-only";
 export declare function decideCapture(input: CaptureInput, currency: string, policy?: CapturePolicy, context?: CaptureUseContext): CaptureDecision;
 /** Synchronous, process-local ledger. Reuse the same instance across attempts. */
 export declare function createCaptureLedger(): CaptureLedger;
+
+export interface AdjustmentOrder {
+  orderId: string;
+  transactionId: string | null;
+  currency: string;
+  paidMinor: string;
+}
+export interface AdjustmentIdentity {
+  action: "refund" | "cancel";
+  adjustmentId: string;
+}
+export interface AdjustmentRecord extends AdjustmentIdentity, Omit<AdjustmentOrder, "paidMinor"> {
+  evidenceId: string;
+  amountMinor?: string | null;
+}
+export interface AdjustmentRequest extends AdjustmentIdentity {
+  operationId: string;
+  amountMinor: string;
+  receipt?: AdjustmentRecord | null;
+  payment?: AdjustmentRecord | null;
+}
+export interface AdjustmentObservation extends Omit<AdjustmentRequest, "receipt" | "payment">, Omit<AdjustmentOrder, "paidMinor"> {
+  status: "succeeded";
+}
+export interface AdjustmentDecision {
+  readonly code: "reserved" | "partial" | "refunded" | "cancelled" | "pending" | "retry"
+    | "receipt" | "identity" | "binding" | "amount" | "evidenceId" | "retryConflict" | "noReservation"
+    | "unconfirmed" | "duplicateEvidence" | "duplicateAdjustment" | "closed" | "useRefund" | "unpaid" | "overBalance";
+  readonly status: "paid" | "pending" | "partial" | "refunded" | "cancelled";
+  readonly dispatch: boolean;
+  readonly remainingMinor: string;
+}
+export interface AdjustmentLedger {
+  reserve(request: AdjustmentRequest): AdjustmentDecision;
+  confirm(request: AdjustmentRequest, verifiedObservation: AdjustmentObservation): AdjustmentDecision;
+}
+/** Process-local. Defaults to receipt-only. Do not use for cross-process dispatch. */
+export declare function createAdjustmentLedger(order: AdjustmentOrder, policy?: CapturePolicy): AdjustmentLedger;

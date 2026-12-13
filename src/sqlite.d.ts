@@ -1,3 +1,4 @@
+import type { AdjustmentOrder, AdjustmentLedger, CapturePolicy } from "./index.js";
 import type { CaptureLedger } from "./index.js";
 
 export type WorkMode = "local" | "external";
@@ -90,3 +91,6 @@ export declare function openSqliteCaptureLedger(
     resolveOperator?: (credential: string) => ReviewOperator | null | undefined;
   },
 ): SqliteCaptureLedger;
+
+/** Keep the initial order and policy fixed when reopening this file. */
+export declare function openSqliteAdjustmentLedger(filename: string, order: AdjustmentOrder, policy?: CapturePolicy): AdjustmentLedger & { close(): void };

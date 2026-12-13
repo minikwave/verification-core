@@ -12,6 +12,10 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 Run the [WooCommerce PayPal IPN experiment](examples/woocommerce/README.md) to separate the gateway’s native decision from the application’s amount, identity and evidence-use checks. It uses a fresh input-only participant and an independent scoring stage.
 
+## Refunds, partial refunds and unpaid cancellations
+
+[Reserve one adjustment and confirm a verified result](conformance/order-adjustment-v1/README.md). Only a fresh reservation permits a dispatch. An exact retry reuses the confirmed result. The [WooCommerce experiment](examples/woocommerce-adjustments/README.md) checks both policies in an input-only PHP and Python build with simulated provider calls, concurrent submissions and interrupted processing.
+
 ## Quickstart (Node.js 20+)
 
 ```sh

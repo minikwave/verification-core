@@ -19,3 +19,10 @@ try {
 const invalid: CapturePolicy = "fallback";
 // @ts-expect-error processing requires a mode and phase
 const incomplete: WorkState = { status: "processing" };
+
+import { createAdjustmentLedger, type AdjustmentOrder } from "@minikwave/verification-core";
+import { openSqliteAdjustmentLedger } from "@minikwave/verification-core/sqlite";
+const order: AdjustmentOrder = {orderId:"demo", transactionId:"cap", currency:"USD", paidMinor:"100"};
+const local = createAdjustmentLedger(order, "receipt-only");
+const persistent = openSqliteAdjustmentLedger("consumer.sqlite", order);
+persistent.close();

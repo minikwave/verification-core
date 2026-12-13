@@ -1,3 +1,4 @@
+import { initialAdjustment, adjust } from "./adjustments.js";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { createWorkStore, validateId } from "./sqlite-work.js";
@@ -87,6 +88,52 @@ export function openSqliteCaptureLedger(filename, { busyTimeoutMs = 5000, workMo
         closed = true;
       },
     };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+/** One durable decision stream per orderId. Reopen with the original paid total. */
+export function openSqliteAdjustmentLedger(filename, order, policy = "receipt-only") {
+  if (typeof filename !== "string" || !filename.trim() || filename.includes("\0") || filename === ":memory:") {
+    throw new TypeError("A persistent SQLite file path is required");
+  }
+  const seed = initialAdjustment(order, policy);
+  const key = seed.order.orderId;
+  const db = new DatabaseSync(filename);
+  try {
+    db.exec("PRAGMA busy_timeout=10000; PRAGMA synchronous=FULL");
+    if (!db.prepare("PRAGMA database_list").get().file) throw new Error("A persistent database is required");
+    db.exec("CREATE TABLE IF NOT EXISTS verification_adjustments_v1(order_id TEXT PRIMARY KEY, snapshot TEXT NOT NULL) STRICT");
+    const read = db.prepare("SELECT snapshot FROM verification_adjustments_v1 WHERE order_id=?");
+    const update = db.prepare("UPDATE verification_adjustments_v1 SET snapshot=? WHERE order_id=?");
+    function current() {
+      const state = JSON.parse(read.get(key).snapshot);
+      if (JSON.stringify(state.order) !== JSON.stringify(seed.order)) {
+        throw new Error("Conflicting order context or policy");
+      }
+      return state;
+    }
+    transaction(db, () => {
+      db.prepare("INSERT OR IGNORE INTO verification_adjustments_v1 VALUES (?, ?)").run(key, JSON.stringify(seed));
+      current();
+    });
+    function apply(input, mode, observation) {
+      return transaction(db, () => {
+        const state = current();
+        const result = adjust(state, input, mode, observation);
+        if (result.dispatch || ["partial","refunded","cancelled"].includes(result.code)) {
+          if (update.run(JSON.stringify(state), key).changes !== 1) throw new Error("Adjustment not recorded");
+        }
+        return result;
+      });
+    }
+    return Object.freeze({
+      reserve: input => apply(input, "reserve"),
+      confirm: (input, observation) => apply(input, "confirm", observation),
+      close: () => db.close(),
+    });
   } catch (error) {
     db.close();
     throw error;

@@ -32,6 +32,10 @@ done
 cp fixtures/*.mjs "$consumer/fixtures/"
 cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
 node --test "$consumer"/test/*.test.mjs
+# Reopen the packaged ledger at every step. Workers resolve the installed package too.
+cp test/adjustments.test.js "$consumer/test/adjustments.test.mjs"
+cp -R "$package/conformance/order-adjustment-v1" "$consumer/conformance/"
+(cd "$consumer" && node --test test/adjustments.test.mjs)
 # Run the TypeScript reference outside node_modules.
 kit="$consumer/conformance/post-capture-v1"
 python3 test/conformance_report.py
