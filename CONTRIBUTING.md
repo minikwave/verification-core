@@ -56,3 +56,12 @@ Choose a runtime you already use. Follow the [two-policy instructions](conforman
 ### Isolate a failing decision
 
 Use `replay_case.py --policy receipt-only --case payment-fallback -- <trusted-adapter>` from the conformance directory, or select the first failure using `--from-report`. The regression in `test/replay_case.py` covers a receipt-only implementation accidentally accepting a separate payment record. Include the case ID, policy, runtime and revision in a bug report. A one-case pass is diagnostic only.
+
+### Bring your own executable
+
+From the source checkout, run `python3 -I -B examples/check_adapter.py --output run-01 -- ./my-adapter`.
+This runs all 52 cases under both policies and writes two reports plus a summary.
+Use a trusted executable in an isolated environment with synthetic data.
+The [Go walkthrough](examples/go-adapter/README.md) includes a deliberately
+misconfigured integration, single-case replay and an offline reviewer command.
+The source-only tools add no runtime dependency to the Node package.

@@ -1,3 +1,9 @@
+FROM golang:1.25-bookworm AS gofixture
+WORKDIR /example
+COPY examples/go-adapter/main.go examples/go-adapter/main_test.go ./
+ENV GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=0
+RUN go version && go test -v main.go main_test.go && go build -trimpath -o /vc-go main.go
+
 FROM node:24-bookworm AS checks
 WORKDIR /check
 RUN command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*)
@@ -6,8 +12,9 @@ RUN npm ci --prefix examples/identity --ignore-scripts --no-audit --no-fund
 RUN npm install -g typescript@5.9.3 --ignore-scripts --no-audit --no-fund
 COPY . .
 # Invalidate the test layer for every new commit, even a documentation change.
+COPY --from=gofixture /vc-go /opt/vc-go
 ARG RAILWAY_GIT_COMMIT_SHA
-RUN sh scripts/check.sh && printf 'verification-core PASS %s\n' "${RAILWAY_GIT_COMMIT_SHA:-local}" > /passed
+RUN sh scripts/check.sh /opt/vc-go && printf 'verification-core PASS %s\n' "${RAILWAY_GIT_COMMIT_SHA:-local}" > /passed
 
 FROM busybox:1.37
 COPY --from=checks /passed /passed
