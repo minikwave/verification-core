@@ -127,7 +127,7 @@ async function main(){
     }else{
       const evidence=await signed();
       expected=evidence.revision;firstKey=evidence.publicHash;
-      // Odd attempt-only checkpoints require operator reconciliation.
+      // Unfinished attempt-only checkpoints require operator reconciliation.
       assert.ok(mode==="--audit"?expected===7:[2,5].includes(expected));
       assert.equal(evidence.version,expected===2?1:2);
       let copy=await readCopy("active");
@@ -201,11 +201,11 @@ async function main(){
     let current=await auth.read(seed?undefined:record.checkpoint);
     const {inputs,order,merchant}=current.plan;
     const op=i=>hash(JSON.stringify([merchant,inputs[i].operationId]));
-    const expected=["fenced","fenced","fenced","fenced","withdrawn","insufficient","insufficient"];
+    const expectedStates=["fenced","fenced","fenced","fenced","withdrawn","insufficient","insufficient"];
     const final={posted:4,net:"800",unique_refunds:4,payments:1};
     watch=openSqliteRefundWatch(file);
     if(audit){
-      assert.deepEqual(current.states,expected);
+      assert.deepEqual(current.states,expectedStates);
       assert.deepEqual(await stats(),final);
       assert.equal(watch.sweep().length,0);
       assert.deepEqual(current.sequence,[0,1,2,3]);
@@ -293,7 +293,7 @@ async function main(){
     await assert.rejects(recoverApproved({...settings,provider:{read:async()=>hidden}}),/Unconfirmed/);
     assert.equal(api.calls.refunds,0);
     const recovered=await recoverApproved(settings);
-    assert.equal(recovered.sent,1);assert.deepEqual(recovered.view.states,expected);
+    assert.equal(recovered.sent,1);assert.deepEqual(recovered.view.states,expectedStates);
     const ids=recovered.history.refunds.map(r=>r.metadata.operation);
     assert.deepEqual(ids.sort(),inputs.slice(0,4).map(i=>i.operationId).sort());
     assert.equal(new Set(recovered.history.refunds.map(r=>r.id)).size,4);
