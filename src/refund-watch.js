@@ -55,20 +55,11 @@ export function openSqliteRefundWatch(filename, { reviewAfterMs = 86400000, cloc
 
   const guard = refundGuard(db);
   function atomic(fn) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      guard.verify();
+    return guard.transaction(() => {
       const now = clock();
       if (!Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(now + reviewAfterMs)) throw Error("Invalid clock");
-      const result = fn(now);
-      guard.verify();
-      db.exec("COMMIT");
-      return result;
-    } catch (e) {
-      guard.invalidate();
-      if (db.isTransaction) db.exec("ROLLBACK");
-      throw e;
-    }
+      return fn(now);
+    });
   }
   function history(op, now, event) {
     run("INSERT INTO rw_history(op,at,event) VALUES (?,?,?)", op, now, event);

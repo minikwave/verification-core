@@ -8,7 +8,8 @@ import { join } from "node:path";
 import test from "node:test";
 
 const sqlite = process.getBuiltinModule?.("node:sqlite");
-const sqliteTest = sqlite?.DatabaseSync.prototype.setAuthorizer ? test : test.skip;
+const sqliteTest = sqlite ? test : test.skip;
+const localTest = sqlite?.DatabaseSync.prototype.setAuthorizer ? test : test.skip;
 const { openSqliteCaptureLedger: open } = sqlite ? await import("@minikwave/verification-core/sqlite") : {};
 const id = "order-1";
 const completed = { status: "completed", result: { order: id } };
@@ -85,7 +86,7 @@ async function interrupt(server, point, checkpoint = receive(server.child)) {
 
 for (const policy of ["receipt-or-payment", "receipt-only"]) {
   for (const point of ["admitted", "local-midway", "local-committed", "failed"]) {
-    sqliteTest(policy + " / hard stop at " + point, async t => {
+    localTest(policy + " / hard stop at " + point, async t => {
       const app = fixture(t);
       const [first] = await app.start(policy, "local", point, []);
       await interrupt(first, point);
@@ -176,7 +177,7 @@ for (const policy of ["receipt-or-payment", "receipt-only"]) {
 
 const claim = { operationId: id, evidenceIds: ["proof"], fingerprint: "request" };
 
-sqliteTest("v1 and untracked claims remain owned and cannot be auto-executed", t => {
+localTest("v1 and untracked claims remain owned and cannot be auto-executed", t => {
   const app = fixture(t);
   const old = open(app.file);
   old.claim(claim);
@@ -194,7 +195,7 @@ sqliteTest("v1 and untracked claims remain owned and cannot be auto-executed", t
   }
 });
 
-sqliteTest("admission and status commit together, including on storage failure", t => {
+localTest("admission and status commit together, including on storage failure", t => {
   const app = fixture(t);
   const ledger = app.connect();
   app.db.exec(`CREATE TRIGGER halt BEFORE INSERT ON capture_work
@@ -219,7 +220,7 @@ sqliteTest("admission and status commit together, including on storage failure",
   assert.deepEqual(app.effects(), ["fulfill"]);
 });
 
-sqliteTest("local work cannot commit early, modify the ledger or retain write access", async t => {
+localTest("local work cannot commit early, modify the ledger or retain write access", async t => {
   const app = fixture(t);
   const ledger = app.connect();
   ledger.claim(claim);
@@ -243,7 +244,7 @@ sqliteTest("local work cannot commit early, modify the ledger or retain write ac
   assert.deepEqual(ledger.runLocal(id, assert.fail), failed);
 });
 
-sqliteTest("storage rollback inside a caught SQL error cannot leak a subsequent write", t => {
+localTest("storage rollback inside a caught SQL error cannot leak a subsequent write", t => {
   const app = fixture(t);
   const ledger = app.connect();
   ledger.claim(claim);
@@ -262,9 +263,13 @@ sqliteTest("a timeout and a mismatched reply cannot trigger a resend or a false 
   const app = fixture(t);
   const ledger = app.connect("external");
   ledger.claim(claim);
-  const local = app.connect();
-  assert.deepEqual(local.pendingOperations(), []);
-  assert.throws(() => local.runLocal(id, assert.fail), /No matching/);
+  if (sqlite.DatabaseSync.prototype.setAuthorizer) {
+    const local = app.connect();
+    assert.deepEqual(local.pendingOperations(), []);
+    assert.throws(() => local.runLocal(id, assert.fail), /No matching/);
+  } else {
+    assert.throws(() => app.connect(), /setAuthorizer/);
+  }
   await assert.rejects(ledger.runExternal(id, {
     execute() { throw new Error("timeout"); }, lookup: assert.fail,
   }), /timeout/);

@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { createServer } from "node:http";
@@ -131,7 +132,7 @@ export async function sandbox(key) {
   console.log("STRIPE_REFUND_PASS", JSON.stringify(report));
 }
 
-if (import.meta.main) {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
     if (process.argv[2] !== "--stripe") throw Error("Explicit sandbox opt-in required");
     await sandbox(process.env.STRIPE_SANDBOX_KEY);

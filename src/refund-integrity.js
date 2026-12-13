@@ -15,12 +15,18 @@ function parse(value) {
 // Called inside a single stable SQLite snapshot. Never repair or mark the file.
 // Group by operation before adding to the order: row order cannot create credit.
 export function assertRefundLedger(db, allowNew = false) {
+  // Some early node:sqlite iterators outlive their native statement under
+  // garbage collection. Materialize each table on the legacy 22.14 path.
+  const rows = sql => {
+    const statement = db.prepare(sql);
+    return typeof db.isTransaction === "boolean" ? statement.iterate() : statement.all();
+  };
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(t=>t.name));
   if (allowNew && ![...tables].some(t=>/^(rw_|ap_)/.test(t))) return;
   for (const name of ["rw_orders","rw_jobs","rw_entries","rw_history","rw_cases"])
     if (!tables.has(name)) reject("incomplete schema");
   const orders = new Map();
-  for (const row of db.prepare("SELECT * FROM rw_orders").iterate()) {
+  for (const row of rows("SELECT * FROM rw_orders")) {
     const ctx = parse(row.context);
     if (!valid(row.id) || !valid(row.payment) || ctx?.orderId !== row.id ||
         ctx.transactionId !== row.payment || !/^[A-Z]{3}$/.test(ctx.currency) ||
@@ -28,7 +34,7 @@ export function assertRefundLedger(db, allowNew = false) {
     orders.set(row.id, {ctx, paid:BigInt(ctx.paidMinor), net:0n, pending:0n});
   }
   const jobs = new Map();
-  for (const j of db.prepare("SELECT * FROM rw_jobs").iterate()) {
+  for (const j of rows("SELECT * FROM rw_jobs")) {
     const o = orders.get(j.order_id), p = parse(j.payload), r = p?.receipt;
     if (!o || ![j.op,j.evidence,j.adjustment].every(valid) ||
         p?.operationId !== j.op || p.adjustmentId !== j.adjustment || p.action !== "refund" ||
@@ -44,7 +50,7 @@ export function assertRefundLedger(db, allowNew = false) {
     if (value > o.paid) reject("amount exceeds payment");
     jobs.set(j.op, {o, status:j.status, value, posted:false, reversed:false, paidOut:false});
   }
-  for (const {op,kind,minor} of db.prepare("SELECT op,kind,minor FROM rw_entries").iterate()) {
+  for (const {op,kind,minor} of rows("SELECT op,kind,minor FROM rw_entries")) {
     const job = jobs.get(op);
     if (!job) reject();
     if (kind === "refund" && !job.posted && minor === String(job.value)) job.posted = true;
@@ -52,7 +58,7 @@ export function assertRefundLedger(db, allowNew = false) {
     else reject();
   }
   if (tables.has("rw_alternate_settlements")) {
-    for (const row of db.prepare("SELECT * FROM rw_alternate_settlements").iterate()) {
+    for (const row of rows("SELECT * FROM rw_alternate_settlements")) {
       const job = jobs.get(row.op);
       if (!job || job.status !== "failed" || job.paidOut || !valid(row.payment_ref) || !valid(row.proposal)) reject();
       job.paidOut = true;
@@ -87,16 +93,41 @@ export function verifyRefundSnapshot(filename) {
 export function refundGuard(db) {
   const external = db.prepare("PRAGMA data_version");
   const local = db.prepare("SELECT total_changes() AS n");
-  let previous;
+  // Node 22.14 has no DatabaseSync.isTransaction. Own the entire boundary
+  // and only call the private validator after BEGIN succeeded. The guard
+  // cannot be used to validate an arbitrary, unlocked connection.
+  let previous, scans = 0;
+  function verify() {
+    if (db.isTransaction === false) throw Error("Refund transaction ended");
+    const stamp = [external.get().data_version, local.get().n];
+    if (previous && stamp.every((value,i)=>value === previous[i])) return;
+    assertRefundLedger(db);
+    previous = stamp;
+    scans++;
+  }
   return {
-    verify() {
-      if (!db.isTransaction) throw Error("Refund validation needs a transaction");
-      const stamp = [external.get().data_version,local.get().n];
-      if (previous && stamp.every((value,i)=>value === previous[i])) return false;
-      assertRefundLedger(db);
-      previous = stamp;
-      return true;
+    get scans() { return scans; },
+    transaction(run) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        verify();
+        const result = run();
+        if (typeof result?.then === "function") throw TypeError("Refund work must be synchronous");
+        verify();
+        db.exec("COMMIT");
+        return result;
+      } catch (error) {
+        previous = undefined;
+        if (db.isTransaction !== false) {
+          try { db.exec("ROLLBACK"); }
+          catch {
+            // On older Node we cannot tell an automatic rollback from a
+            // rollback failure. Never reuse a connection in an unknown state.
+            try { db.close(); } catch {}
+          }
+        }
+        throw error;
+      }
     },
-    invalidate() { previous = undefined; },
   };
 }

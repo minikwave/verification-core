@@ -1,3 +1,15 @@
+# Exercise the first supported legacy SQLite runtime separately. The final
+# image contains only the two test attestations, no test data or credentials.
+FROM node:22.14.0-bookworm AS node22
+WORKDIR /legacy
+COPY . .
+RUN node --test && node examples/stripe-refunds/scan-check.mjs && node examples/stripe-refunds/quarantine-drill.mjs \
+ && mkdir -p /consumer && archive="$(npm pack --ignore-scripts --silent --pack-destination /consumer)" \
+ && npm install --prefix /consumer --ignore-scripts --offline --no-audit --no-fund "/consumer/$archive" \
+ && node /consumer/node_modules/@minikwave/verification-core/examples/stripe-refunds/partial-test.mjs \
+ && node /consumer/node_modules/@minikwave/verification-core/examples/replay.mjs \
+ && echo "NODE22_PASS 22.14 source, guard, snapshot and installed replay" && touch /node22-passed
+
 FROM golang:1.25-bookworm AS gofixture
 WORKDIR /example
 COPY examples/go-adapter/main.go examples/go-adapter/main_test.go ./
@@ -41,6 +53,7 @@ COPY examples/identity/package*.json ./examples/identity/
 RUN npm ci --prefix examples/identity --ignore-scripts --no-audit --no-fund
 RUN npm install -g typescript@5.9.3 --ignore-scripts --no-audit --no-fund
 COPY . .
+COPY --from=node22 /node22-passed /node22-passed
 COPY --from=audited /exchange-passed /exchange-passed
 # Invalidate the test layer for every new commit, even a documentation change.
 COPY --from=gofixture /vc-go /opt/vc-go

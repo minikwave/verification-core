@@ -125,3 +125,18 @@ test("requires_action, canceled and pending are never posted as successes", t =>
   assert.equal(w.entries().length,0);
   assert.equal(w.reserve(order,input("other")),"blocked");
 });
+
+test("aborted refund write releases its lock and invalidates the cached check", t => {
+  const dir = mkdtempSync(join(tmpdir(), "rw-abort-"));
+  const file = join(dir, "watch.sqlite");
+  const w = openSqliteRefundWatch(file);
+  const db = new DatabaseSync(file);
+  t.after(() => { w.close(); db.close(); rmSync(dir, {recursive:true, force:true}); });
+  db.exec("CREATE TRIGGER abort_job BEFORE INSERT ON rw_jobs BEGIN SELECT RAISE(ABORT, 'abort first'); END");
+  assert.throws(() => w.reserve(order, input()), /abort first/);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM rw_orders").get().n, 0);
+  db.exec("DROP TRIGGER abort_job");
+  assert.equal(w.reserve(order, input()), "reserved");
+  assert.equal(w.jobs().length, 1);
+  assert.equal(w.entries().length, 0);
+});
