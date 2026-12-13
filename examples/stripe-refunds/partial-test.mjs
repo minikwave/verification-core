@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openSqliteRefundWatch } from "@minikwave/verification-core/sqlite";
 import { request,metadata } from "./journal.mjs";
+import { rebuildApprovedPartials } from "./partial-registry.mjs";
 import { projectPartials } from "./partial-project.mjs";
 
 const order={orderId:"store1",charge:"ch_abc",transactionId:"pi_abc",currency:"USD",paidMinor:"1000"};
@@ -37,6 +38,20 @@ try {
   assert.equal(watch.reserve(order,inputs[2]),"reserved");
   watch.close();
   watch=openSqliteRefundWatch(backup);
+  // A reserve without a matching Stripe result is an investigation case.
+  // Even the recovery adapter must not try to connect to the registry here.
+  const approved={merchant:"store1",run:"run-one",count:3,order,inputs};
+  let queries=0;
+  const offline={query(){queries++;throw Error("should not touch registry");}};
+  const repair=(manifest,h)=>rebuildApprovedPartials({watch,db:offline,run:"run-one",approved:manifest,history:h});
+  await assert.rejects(repair(null,history(3)),/Unauthenticated scope/);
+  await assert.rejects(repair({...approved,run:"other"},history(3)),/Unauthenticated scope/);
+  await assert.rejects(repair({...approved,count:4},history(3)),/Unauthenticated scope/);
+  await assert.rejects(repair(approved,history(2)),/Reconciliation held/);
+  const pending=history(3); pending.refunds[0].status="pending";
+  await assert.rejects(repair(approved,pending),/Reconciliation held/);
+  assert.equal(queries,0);assert.equal(watch.entries().length,1);
+  console.log("DUAL_GUARD_PASS 3 invalid manifests, missing and pending held, 0 registry writes");
   for(const mutate of [
     h=>h.refunds.pop(), h=>h.refunds.push(h.refunds[0]),h=>h.refunds[0].id=h.refunds[1].id,
     h=>h.refunds[0].status="pending",h=>h.refunds[0].failure_reason="expired_or_canceled_card",
