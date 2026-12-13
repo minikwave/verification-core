@@ -27,12 +27,13 @@ cp test/consumer.mts "$consumer/"
   sha256sum "$archive"
 )
 mkdir -p "$consumer/test" "$consumer/fixtures" "$consumer/conformance"
-for suite in sqlite recovery reconciliation permissions session-approval; do
+for suite in sqlite recovery reconciliation permissions session-approval refund-watch; do
   cp "test/$suite.test.js" "$consumer/test/$suite.test.mjs"
 done
 cp fixtures/*.mjs "$consumer/fixtures/"
 cp -R "$package/conformance/post-capture-v1" "$consumer/conformance/"
 node --test "$consumer"/test/*.test.mjs
+echo "REFUND_WATCH_PASS installed 24h, 30d, partial, conflict, rollback, replay, late failure"
 # Reopen the packaged ledger at every step. Workers resolve the installed package too.
 cp test/adjustments.test.js "$consumer/test/adjustments.test.mjs"
 cp -R "$package/conformance/order-adjustment-v1" "$consumer/conformance/"

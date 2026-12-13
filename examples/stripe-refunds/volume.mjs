@@ -77,10 +77,15 @@ async function main() {
   process.setuid(65534);
   const identity = { deployment: hash(deployment), instance: hash(replica), volume: hash(volume) };
   log("mounted", { ...identity, source: offline ? "fixture" : "stripe" });
-  if (phase === "--temporary" && existsSync(file)) {
+  // After a provisioning error, an operator can explicitly retry one empty
+  // experiment. A populated file or an existing vault never permits new sends.
+  const retry = phase === "--temporary" && !offline && process.argv[4] === "--retry-empty";
+  const retryMarker = root + "/provision-attempt";
+  if (phase === "--temporary" && existsSync(file) && (!retry || existsSync(retryMarker))) {
     log("guarded", { dispatch: false });
     return;
   }
+  if (retry && !existsSync(file)) throw Error("guard");
   if (phase !== "--temporary" && !existsSync(file)) throw Error("guard");
   const db = new DatabaseSync(file);
   db.exec("PRAGMA synchronous=FULL; PRAGMA busy_timeout=10000");
@@ -90,16 +95,27 @@ async function main() {
   try {
     if (phase === "--temporary") {
       if (!offline) assert.equal(wrap.length, 32);
-      const run = randomUUID();
-      db.exec(`CREATE TABLE experiment(run TEXT, start TEXT, replacement TEXT, digest TEXT);
-        CREATE TABLE fixture(label TEXT PRIMARY KEY, charge TEXT, sent INTEGER NOT NULL);`);
-      db.prepare("INSERT INTO experiment VALUES(?,?,NULL,NULL)").run(run, JSON.stringify(identity));
+      let run = randomUUID();
+      if (retry) {
+        const saved = db.prepare("SELECT * FROM experiment").all();
+        if (existsSync(vault) || saved.length !== 1 || saved[0].digest || saved[0].replacement ||
+            db.prepare("SELECT count(*) AS n FROM fixture").get().n !== 0 ||
+            watch.jobs().length || watch.entries().length || watch.history().length) throw Error("guard");
+        writeFileSync(retryMarker, "attempted", { flag: "wx", mode: 0o600, flush: true });
+        run = saved[0].run;
+        db.prepare("UPDATE experiment SET start=?").run(JSON.stringify(identity));
+        log("emptyConfirmed", { attempts: 0, jobs: 0 });
+      } else {
+        db.exec(`CREATE TABLE experiment(run TEXT, start TEXT, replacement TEXT, digest TEXT);
+          CREATE TABLE fixture(label TEXT PRIMARY KEY, charge TEXT, sent INTEGER NOT NULL);`);
+        db.prepare("INSERT INTO experiment VALUES(?,?,NULL,NULL)").run(run, JSON.stringify(identity));
+      }
       let provider;
       if (offline) provider = fixture(root, false);
       else {
-        const key = temporary(process.argv[3]);
-        lock(key, wrap, run);
+        const key = process.argv[3] === "--test-key" ? process.env.STRIPE_SANDBOX_KEY : temporary(process.argv[3]);
         provider = stripe(key);
+        lock(key, wrap, run);
       }
       for (const [label, method, minor] of templates) {
         const order = await provider.create(run + "-" + label, method);
