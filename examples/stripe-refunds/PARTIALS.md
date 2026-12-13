@@ -107,3 +107,38 @@ entrypoint. No payment requests occur in build steps.
    registry with hashed identities. This demonstrates isolated recovery, not
    failover of a live database. Quarantine unexpected phase or digest changes.
    Aborted exercises need manual review. Never reset their phase to send.
+
+
+### Independent approvals and never-sent work
+
+For the four-approval variant append `--approvals` to **each** command above.
+Use dedicated VC_OUTBOX_ARCHIVE (separate PostgreSQL service) and VC_OUTBOX_WRAP
+(32 random bytes encoded as hex). Use a new run with dispatch frozen. An
+Ed25519-signed fixture binds the operator, order, currency, operation IDs,
+receipts and deadline. The test issuer does not represent a production approver.
+The encrypted plan pins the signer. The authority and backup archive share
+the third service, outside the SQLite volume and disposable registry.
+
+1. Check UNSENT_BACKUP_READY, take the volume backup and advance as above.
+2. Expect UNSENT_RESTORE_READY with two local postings, a discarded third
+   response and one ready authorization. Both last refunds are 150 cents.
+3. Restore the volume while starting a blank registry from the two-entry
+   dump. Compare the entire Stripe charge, list and refund details before
+   projecting the three matches. Only the remaining ready row may cross the
+   database fence. Verify four distinct refunds, 800 cents, zero retries and
+   no pending work. Run the audit after another restart, then clear temporary
+   secrets. Retain the synthetic authorization history for audit.
+4. Offline check on a fresh disposable PostgreSQL 15 cluster with pg 8 and
+   local Unix sockets: create empty databases vc_authority, vc_original and
+   vc_restored. Run `node examples/stripe-refunds/approval-qa.mjs --disposable-cluster`
+   as the disposable postgres user. This uses an in-memory provider.
+
+Never infer permission from an empty Stripe response. A fence committed just
+before a crash, without a confirmed Stripe record, is ambiguous. Hold for
+manual reconciliation. Never clear it on a timer. Missing approval history,
+unknown receipts, expired permission to send, mismatches or an unavailable
+authority also stop dispatch. A production deployment needs role-separated
+signing, a pinned trust root, an independently durable authority with
+restricted privileges and operator review for held work. Do not roll back
+that authority with the other two stores. The sample assumes a trusted
+database administrator and an autocommit client for the fence.

@@ -1,4 +1,6 @@
 // Node 22.13+; no network or provider credentials.
+import {generateKeyPairSync} from "node:crypto";
+import {authorize,authenticate,fingerprint,inspectApprovals} from "./approval-outbox.mjs";
 import assert from "node:assert/strict";
 import { mkdtempSync,copyFileSync,rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +20,32 @@ const history=n=>({
     payment_intent:order.transactionId,currency:"usd",status:"succeeded",amount:Number(input.amountMinor),
     metadata:metadata(order,input)})).reverse()
 });
+{
+  const {publicKey,privateKey}=generateKeyPairSync("ed25519");
+  const anchor=fingerprint(publicKey);
+  const data={run:"approval-test",order,inputs,count:inputs.length,version:1,actor:"reviewer",merchant:"store1",
+    scope:"stripe-test",approvedAt:100,expires:200};
+  const sign=record=>authorize(record,privateKey);
+  const env=sign(data);
+  const read=envelope=>authenticate(envelope,data.run,anchor);
+  const plan=read(env);
+  const states=inputs.map((input,ordinal)=>({op:input.operationId,ordinal,phase:ordinal<2?"fenced":"ready"}));
+  const inspect=(snapshot=states,n=2,now=150)=>inspectApprovals(plan,snapshot,history(n),now);
+  assert.deepEqual(inspect().ready,[2]);
+  assert.throws(()=>read({...env,payload:env.payload+" "}));
+  assert.throws(()=>read(authorize(data,generateKeyPairSync("ed25519").privateKey)));
+  assert.throws(()=>authenticate(env,"other-run",anchor));
+  assert.throws(()=>read(sign({...data,inputs:[inputs[0],inputs[1],inputs[1]]})));
+  assert.throws(()=>read(sign({...data,order:{...order,paidMinor:"649"}})));
+  assert.throws(()=>inspect(states.slice(1)));
+  assert.throws(()=>inspect(states,2,99));
+  assert.throws(()=>inspect(states,2,200));
+  assert.throws(()=>inspect(states,1));
+  assert.throws(()=>inspect(states,3));
+  assert.throws(()=>inspect(states.map(x=>({...x,phase:"unknown"}))));
+  assert.deepEqual(inspect(states.map(x=>({...x,phase:"fenced"})),3,201).ready,[]);
+  console.log("OUTBOX_GUARD_PASS 11 holds, one authorized unsent, read-only after expiry");
+}
 const root=mkdtempSync(join(tmpdir(),"partials-"));
 const file=join(root,"current"),backup=join(root,"earlier");
 const postings=new Map();

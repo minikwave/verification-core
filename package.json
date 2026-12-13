@@ -33,6 +33,7 @@
     "examples/stripe-refunds/partial-project.mjs",
     "examples/stripe-refunds/partial-test.mjs",
     "examples/stripe-refunds/journal.mjs",
+    "examples/stripe-refunds/approval-outbox.mjs",
     "examples/stripe-refunds/PARTIALS.md",
     "examples/identity/directory.mjs",
     "examples/identity/verify.mjs",
