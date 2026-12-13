@@ -1,3 +1,4 @@
+import { assertRefundLedger } from "./refund-integrity.js";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { forbidden } from "./sqlite-approval.js";
@@ -25,6 +26,10 @@ export function openSqlitePayoutReview(filename, authority) {
     db.exec(`
       PRAGMA busy_timeout=10000;
       PRAGMA synchronous=FULL;
+      BEGIN IMMEDIATE;
+    `);
+    assertRefundLedger(db);
+    db.exec(`
       CREATE TABLE IF NOT EXISTS ap_requests(
         id TEXT PRIMARY KEY, op TEXT NOT NULL, epoch TEXT NOT NULL, created INTEGER NOT NULL,
         intent TEXT NOT NULL, state TEXT NOT NULL, maker TEXT NOT NULL, maker_session TEXT NOT NULL,
@@ -39,15 +44,18 @@ export function openSqlitePayoutReview(filename, authority) {
       CREATE TABLE IF NOT EXISTS rw_alternate_settlements(
         op TEXT PRIMARY KEY, payment_ref TEXT UNIQUE NOT NULL, proposal TEXT UNIQUE NOT NULL, at INTEGER NOT NULL
       ) STRICT;
+      COMMIT;
     `);
   } catch (e) { db.close(); throw e; }
 
   function atomic(fn) {
     db.exec("BEGIN IMMEDIATE");
     try {
+      assertRefundLedger(db);
       const now = clock();
       if (!Number.isSafeInteger(now) || now < 0) throw Error("Invalid clock");
       const v = fn(now);
+      assertRefundLedger(db);
       db.exec("COMMIT");
       return v;
     } catch (e) {

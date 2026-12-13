@@ -153,3 +153,6 @@ export declare function openSqlitePayoutReview(filename:string, authority:Payout
   }>;
   close():void;
 };
+
+/** Throws ERR_REFUND_QUARANTINED on inconsistent refund evidence. */
+export declare function verifyRefundSnapshot(filename: string): true;

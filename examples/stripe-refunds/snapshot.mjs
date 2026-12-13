@@ -1,5 +1,6 @@
 // Application-level SQLite backup. A Railway volume snapshot is a separate layer.
 // Only use private directories and an independently retained digest.
+import { verifyRefundSnapshot } from "@minikwave/verification-core/sqlite";
 import { DatabaseSync, backup } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, openSync, closeSync, fsyncSync, linkSync, unlinkSync } from "node:fs";
@@ -40,6 +41,7 @@ export async function snapshot(source, target, expected) {
       if (await hash(tmp)!==expected) throw Error("Backup changed during restore");
     }
     verify(tmp);
+    verifyRefundSnapshot(tmp);
     const fd = openSync(tmp,"r+");
     try { fsyncSync(fd); } finally { closeSync(fd); }
     const digest=await hash(tmp);

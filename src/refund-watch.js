@@ -1,3 +1,4 @@
+import { assertRefundLedger } from "./refund-integrity.js";
 import { DatabaseSync } from "node:sqlite";
 import { initialAdjustment, adjust } from "./adjustments.js";
 
@@ -21,6 +22,10 @@ export function openSqliteRefundWatch(filename, { reviewAfterMs = 86400000, cloc
     db.exec(`
       PRAGMA busy_timeout=10000;
       PRAGMA synchronous=FULL;
+      BEGIN IMMEDIATE;
+    `);
+    assertRefundLedger(db, true);
+    db.exec(`
       CREATE TABLE IF NOT EXISTS rw_orders(
         id TEXT PRIMARY KEY, payment TEXT UNIQUE NOT NULL, context TEXT NOT NULL
       ) STRICT;
@@ -44,15 +49,18 @@ export function openSqliteRefundWatch(filename, { reviewAfterMs = 86400000, cloc
       CREATE TABLE IF NOT EXISTS rw_history(
         seq INTEGER PRIMARY KEY, op TEXT NOT NULL, at INTEGER NOT NULL, event TEXT NOT NULL
       ) STRICT;
+      COMMIT;
     `);
   } catch (e) { db.close(); throw e; }
 
   function atomic(fn) {
     db.exec("BEGIN IMMEDIATE");
     try {
+      assertRefundLedger(db);
       const now = clock();
       if (!Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(now + reviewAfterMs)) throw Error("Invalid clock");
       const result = fn(now);
+      assertRefundLedger(db);
       db.exec("COMMIT");
       return result;
     } catch (e) {
