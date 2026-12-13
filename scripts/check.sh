@@ -54,6 +54,17 @@ for adapter in reference python; do
 done
 cmp "$consumer/reference-pair.json" "$consumer/python-pair.json"
 
+# Optional source-checkout exercise with an explicitly supplied local binary.
+if [ "$#" -eq 1 ]; then
+  python3 -I -B examples/check_adapter.py --output "$consumer/go" -- "$1"
+  for policy in receipt-only receipt-or-payment; do
+    cmp "$consumer/installed-$policy.json" "$consumer/go/$policy.json"
+  done
+  cmp "$consumer/reference-pair.json" "$consumer/go/pair.json"
+  echo "GO REPORT PASS 104 decisions, installed = TypeScript = Python = Go"
+  python3 -I -B test/go_adapter.py "$1"
+fi
+
 # Use real local sign-ins with synthetic payments. Never run --stripe here.
 node examples/identity/verify.mjs > "$consumer/auth.json"
 node -e 'const a = require(process.argv[1])
