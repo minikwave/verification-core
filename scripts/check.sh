@@ -15,6 +15,11 @@ trap 'rm -rf "$consumer"' EXIT
 archive=$(npm pack --ignore-scripts --silent --pack-destination "$consumer")
 npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "$consumer/$archive"
 package="$consumer/node_modules/@minikwave/verification-core"
+node examples/replay.mjs --json > "$consumer/checkout.json"
+node "$package/examples/replay.mjs" --verify "$consumer/checkout.json"
+node "$package/examples/replay.mjs" --json > "$consumer/packed.json"
+cmp "$consumer/checkout.json" "$consumer/packed.json"
+echo "PACKED_REPLAY_PASS 52x2 exact reports"
 # Test declarations from the archive in an isolated ESM project.
 node "$package/examples/stripe-refunds/partial-test.mjs"
 echo "INSTALLED_PARTIAL_PASS"
