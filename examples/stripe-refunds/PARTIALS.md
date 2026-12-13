@@ -193,3 +193,51 @@ Offline, run `node examples/stripe-refunds/quorum-test.mjs` for the policy
 checks. For the PostgreSQL concurrency test create the three disposable
 databases described above in a **new** cluster and run
 `node examples/stripe-refunds/quorum-qa.mjs --disposable-cluster`.
+
+## Recovering a corrupt or rolled-back archive
+
+Run `node examples/stripe-refunds/witness-test.mjs` offline. The installed
+partial-refund check runs it too. A valid historical signature alone says
+nothing about freshness. Each read challenges a separate witness with a
+random nonce and authenticates the reply before accepting its public key.
+The signed fields cover that challenge, run, revision, ciphertext digest and
+signer version. Use the authenticated client for this step. The low-level
+signature helper by itself cannot establish trust in a supplied public key.
+
+The repository-only Railway drill uses an isolated OpenBao Transit Ed25519
+key and a KV v2 compare-and-set record holding a second encrypted archive.
+The application never receives that private key. It still needs the channel
+secret and the wrapping secret held outside the restored disks. A writer
+must acquire the expected revision and verify a fresh read before sending.
+Treat a send marker without a recovery archive as unresolved. Check the
+provider first. An unavailable or older witness, changed key during the
+read, incomplete provider history, or unknown outcome blocks dispatch.
+
+The disposable test has three commands. Use only a dedicated test project
+and test identity. The seed command creates one real Stripe sandbox payment.
+The script enforces the fixture service and mount names. Use an empty local
+PostgreSQL cluster on each boot, the pg package and PostgreSQL client tools.
+Start witness-service.mjs with the OpenBao binary on a separate private
+service. The two services share a random 32-byte uppercase hex
+VC_WITNESS_AUTH. Set VC_WITNESS_ARCHIVE to an isolated Railway PostgreSQL
+URL and VC_WITNESS_WRAP to a separate random 32-byte hex value on the runner.
+Keep the signer alive for the entire drill.
+
+1. Run `remote-loss.mjs --temporary CONTACT RUN` with Node. RUN is dr-
+   followed by 14 lowercase hex digits. Take a /data volume backup at
+   BACKUP_READY. Do not repeat seed after an uncertain result.
+2. Run `remote-loss.mjs --advance - RUN` on a new runner with that same
+   disk. At RESTORE_READY restore the earlier volume and boot the same
+   advance image. Check TAMPER and RESTORED. Restore only authenticated
+   dumps in a disposable cluster. Never trust arbitrary dump input.
+3. Run `remote-loss.mjs --audit - RUN` on another clean runner using
+   the recovered disk. Check four postings, seven decisions and no sends.
+   Clear the temporary secrets and terminate the fixture after verification.
+
+The corrupt and authentic stale versions are injected sequentially before
+the same recovery. The test validates a surviving external witness. It uses
+one volatile development server for both signing and its encrypted copy.
+It does not address rollback of that service, a compromised channel secret,
+or loss of every copy. Production requires durable independent storage,
+separate key and writer policies, TLS, and an independently protected
+freshness record. Stop for investigation when these conditions cannot be met.
