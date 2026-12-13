@@ -142,3 +142,54 @@ signing, a pinned trust root, an independently durable authority with
 restricted privileges and operator review for held work. Do not roll back
 that authority with the other two stores. The sample assumes a trusted
 database administrator and an autocommit client for the fence.
+
+
+### Loss of all three working stores
+
+The source checkout includes a separate, opt-in test in `triple-loss.mjs`.
+It requires a trusted independent PostgreSQL backup service, a fresh volume
+backup, an exclusive run, a unique run ID, the pinned signer and a protected
+high-water mark. The registry and working authority are separate databases
+in a disposable local PostgreSQL 15 cluster. Replacing the instance removes
+both databases. The encrypted authority dump and ordered delta log reside
+on the remote backup service. The backup service must never be rewound with
+the three primary stores.
+
+Run with the same isolated service, CLI and arguments as the preceding
+drill, substituting `triple-loss.mjs`, VC_QUORUM_ARCHIVE and VC_QUORUM_WRAP.
+Do not pass --approvals. Freeze other dispatchers throughout.
+
+1. Use --temporary CONTACT RUN once. After QUORUM_BACKUP_READY take the
+   Railway ledger volume backup. The authority backup predates key changes.
+2. Use --advance - RUN on the original volume. A root-signed update rotates
+   one approver, refreshes votes and withdraws one request. Expect
+   QUORUM_RESTORE_READY after a second registry checkpoint and a third
+   provider success whose reply is deliberately discarded.
+3. Restore only the QA volume. The same advance command on the replacement
+   restores both database candidates and replays the ordered log. It checks
+   a prefix rollback and incomplete provider evidence before recovery.
+   Expect four unique successful operations out of seven proposals. One
+   withdrawn request, one lone voter and one retired-key quorum never send.
+   Two 150-cent operations must have different provider IDs.
+4. Use --audit - RUN on a fresh instance. Check the four postings and
+   seven decisions without Stripe credentials. Retire the temporary settings.
+   Keep the account in test mode. Investigate any hold before resuming.
+
+The issuer controls membership, rotations and withdrawals. A vote binds
+the exact signed plan, actor, key epoch and item. Two distinct active
+operators are required at the dispatch fence. Rotation invalidates unspent
+votes for the old epoch. Already fenced refunds retain the historical
+quorum and must be reconciled. A withdrawal cannot reverse a fence.
+A database uniqueness constraint serializes competing successors.
+
+This is a recovery example. The backup service, its administrators and the
+last committed checkpoint are trusted. Losing or rolling back the backup
+itself requires separate evidence. An interrupted send with no matching
+provider record needs investigation. Production issuers need independent
+key custody and a durable external trust root. Never restore an untrusted
+SQL dump. The fixture uses transient synthetic signing keys.
+
+Offline, run `node examples/stripe-refunds/quorum-test.mjs` for the policy
+checks. For the PostgreSQL concurrency test create the three disposable
+databases described above in a **new** cluster and run
+`node examples/stripe-refunds/quorum-qa.mjs --disposable-cluster`.

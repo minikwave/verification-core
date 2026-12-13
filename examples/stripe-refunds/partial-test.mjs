@@ -1,3 +1,4 @@
+import "./quorum-test.mjs";
 // Node 22.13+; no network or provider credentials.
 import {generateKeyPairSync} from "node:crypto";
 import {authorize,authenticate,fingerprint,inspectApprovals} from "./approval-outbox.mjs";

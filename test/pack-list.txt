@@ -26,11 +26,16 @@ package/examples/review-host.mjs
 package/examples/stripe-recovery.mjs
 package/examples/stripe-refunds/PARTIALS.md
 package/examples/stripe-refunds/README.md
+package/examples/stripe-refunds/approval-archive.mjs
+package/examples/stripe-refunds/approval-fixture.mjs
 package/examples/stripe-refunds/approval-outbox.mjs
+package/examples/stripe-refunds/approval-policy.mjs
 package/examples/stripe-refunds/journal.mjs
 package/examples/stripe-refunds/partial-project.mjs
 package/examples/stripe-refunds/partial-registry.mjs
 package/examples/stripe-refunds/partial-test.mjs
+package/examples/stripe-refunds/quorum-test.mjs
+package/examples/stripe-refunds/recover-approved.mjs
 package/examples/stripe-sandbox.mjs
 package/package.json
 package/src/adjustments.js
