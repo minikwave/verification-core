@@ -23,10 +23,12 @@ export function stripe(key) {
   }
   return {
     calls,
-    async create(orderId) {
+    async create(orderId, method = "pm_card_visa") {
+      if (!["pm_card_visa", "pm_card_pendingRefund", "pm_card_refundFail"].includes(method))
+        throw Error("Unknown test instrument");
       const intent = await api("intents", "payment_intents", {
         amount: "1000", currency: "usd", "payment_method_types[]": "card",
-        payment_method: "pm_card_visa", confirm: "true", "metadata[order]": orderId,
+        payment_method: method, confirm: "true", "metadata[order]": orderId,
       }, "payment-" + orderId);
       if (intent.object !== "payment_intent" || intent.livemode !== false ||
           intent.status !== "succeeded" || intent.amount_received !== 1000 || intent.amount !== 1000 ||
@@ -39,16 +41,20 @@ export function stripe(key) {
       owned.set(intent.id, JSON.stringify(order));
       return order;
     },
-    async send(order, input) {
+    async send(order, input, monitor = false) {
       scope(order);
       const data = { payment_intent: order.transactionId, amount: input.amountMinor };
       for (const [k, v] of Object.entries(metadata(order, input))) data["metadata[" + k + "]"] = v;
       const result = await api("refunds", "refunds", data, "refund-" + input.operationId);
-      if (result.object !== "refund" || result.status !== "succeeded") throw Error("Refund not successful");
+      if (result.object !== "refund" || (!monitor && result.status !== "succeeded")) throw Error("Refund not successful");
+      if (monitor) return result.status;
       // Never give the recovery worker the id or a copy of this response.
     },
-    async read(order) {
-      scope(order);
+    async read(order, monitor = false) {
+      if (monitor) {
+        if (!/^pi_[a-zA-Z0-9]+$/.test(order.transactionId) || !/^ch_[a-zA-Z0-9]+$/.test(order.charge))
+          throw Error("Invalid persisted identity");
+      } else scope(order);
       const refunds = [], seen = new Set();
       // Small page size deliberately exercises pagination on the third partial.
       const params = new URLSearchParams({ payment_intent: order.transactionId, limit: "2" });
@@ -59,10 +65,10 @@ export function stripe(key) {
         for (const item of page.data) {
           if (!/^re_[a-zA-Z0-9]+$/.test(item.id) || seen.has(item.id) || seen.size >= 32 ||
               item.payment_intent !== order.transactionId || item.charge !== order.charge ||
-              item.status !== "succeeded") throw Error("Ambiguous list");
+              (!monitor && item.status !== "succeeded")) throw Error("Ambiguous list");
           seen.add(item.id);
           const detail = await api("details", "refunds/" + item.id);
-          if (["id", "object", "amount", "currency", "payment_intent", "charge", "status"].some(k =>
+          if (["id", "object", "amount", "currency", "payment_intent", "charge", "status", "failure_reason", "failure_balance_transaction"].some(k =>
             item[k] !== detail[k]) || ["operation", "order", "adjustment", "evidence"].some(k =>
             item.metadata?.[k] !== detail.metadata?.[k])) throw Error("Conflicting refund");
           refunds.push(detail);

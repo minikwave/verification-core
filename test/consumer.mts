@@ -26,3 +26,8 @@ const order: AdjustmentOrder = {orderId:"demo", transactionId:"cap", currency:"U
 const local = createAdjustmentLedger(order, "receipt-only");
 const persistent = openSqliteAdjustmentLedger("consumer.sqlite", order);
 persistent.close();
+
+import { openSqliteRefundWatch } from "@minikwave/verification-core/sqlite";
+const watch = openSqliteRefundWatch("watch.sqlite", { reviewAfterMs: 60000 });
+watch.sweep();
+watch.close();
