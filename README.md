@@ -6,6 +6,10 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
 
+## Bring your own tool
+
+[Exchange input and result files](exchange/README.md) to compare both evidence policies without sharing a verifier. A reviewer issues 104 synthetic requests. The developer only needs the input file, [decision contract](exchange/CONTRACT.md) and license. Return decisions from any language. The reviewer scores both policies without executing contributor code.
+
 ## Quickstart (Node.js 20+)
 
 ```sh
