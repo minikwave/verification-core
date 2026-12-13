@@ -1,3 +1,5 @@
+import { projectPartials } from "./partial-project.mjs";
+
 // A dedicated PostgreSQL schema outside the SQLite restore boundary.
 // Provision once only. Never create a missing registry as a side effect of replay.
 export async function provision(db) {
@@ -18,6 +20,22 @@ export async function provision(db) {
 }
 
 export function postgresRegistry(db,run) {
+  return store(db,run,false);
+}
+
+// Only for offline recovery into an isolated candidate. The caller must
+// authenticate the original complete intent manifest and both backups.
+// projectPartials rejects missing/extra/ambiguous provider evidence BEFORE
+// this transaction. A normal reserve or retry never creates a lost posting.
+export async function rebuildApprovedPartials({db,run,approved,watch,history}) {
+  if(!approved || approved.run!==run || !Array.isArray(approved.inputs) ||
+      !approved.inputs.length || approved.inputs.length!==approved.count)
+    throw Error("Unauthenticated scope");
+  const {merchant,order,inputs}=approved;
+  return projectPartials({watch,merchant,order,inputs,history,registry:store(db,run,true)});
+}
+
+function store(db,run,rebuild) {
   return {
     async reserve(operation,index) {
       return (await db.query("INSERT INTO vc_partial_qa.dispatch VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING op",
@@ -31,6 +49,20 @@ export function postgresRegistry(db,run) {
     async record(rows) {
       await db.query("BEGIN");
       try{
+        if(rebuild){
+          const scope=await db.query("SELECT run FROM vc_partial_qa.runs WHERE run=$1 FOR UPDATE",[run]);
+          if(scope.rowCount!==1)throw Error("Missing registry backup");
+          const prior=await db.query("SELECT op,ordinal FROM vc_partial_qa.dispatch WHERE run=$1 ORDER BY ordinal FOR UPDATE",[run]);
+          for(const old of prior.rows){
+            if(rows[old.ordinal]?.operation!==old.op)throw Error("Conflicting intent");
+          }
+          // No blind reserve. Only operations matched to an exact successful
+          // refund may be reinserted, atomically with their verified postings.
+          for(const [i,row] of rows.entries()){
+            if(!prior.rows.some(r=>r.ordinal===i))
+              await db.query("INSERT INTO vc_partial_qa.dispatch VALUES($1,$2,$3)",[row.operation,run,i]);
+          }
+        }
         let added=0;
         for(const row of [...rows].sort((a,b)=>a.operation.localeCompare(b.operation))){
           const values=[row.operation,row.payment,row.refund,row.evidence,row.adjustment,row.amount,row.currency];
