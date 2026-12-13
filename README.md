@@ -6,6 +6,22 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
 
+## Verify a decision in under a minute
+
+If a receipt omits the amount but a second authenticated record supplies it, should an agent continue? Try both policies on the same data. Use Node.js 24 and a checkout or source ZIP. No package installation, accounts, payment keys or network access are needed after downloading.
+
+```sh
+node examples/replay.mjs
+node examples/replay.mjs --json > replay.json
+node examples/replay.mjs --verify replay.json
+```
+
+The first command should report **52 scenarios × 2 policies = 104 evaluations**. Seven scenarios change a diagnostic or decision. Only three change whether the workflow can continue. See `payment-fallback`, `bound-fallback` and `fallback-retry-and-reuse` in the report. An allowed retry reuses a result. It does not authorize another charge.
+
+The last command recomputes every decision and checks the parsed report, including the ordered cases and SHA-256 digests of the UTF-8 inputs and decision code (LF line endings). Exit 1 indicates failure. Use a trusted checkout at the same revision and a fresh process. The report is unsigned and contains only synthetic results. Replaying it cannot establish a real payment, external adoption or independent verification. For an independent implementation, use the [input-only exchange](exchange/README.md).
+
+**Contributing a counterexample?** Include the revision, Node version, policy and first differing case. Keep private inputs out of issues. See [contributing](https://github.com/minikwave/verification-core/blob/main/CONTRIBUTING.md) and [security](https://github.com/minikwave/verification-core/blob/main/SECURITY.md).
+
 ## Bring your own tool
 
 [Exchange input and result files](exchange/README.md) to compare both evidence policies without sharing a verifier. A reviewer issues 104 synthetic requests. The developer only needs the input file, [decision contract](exchange/CONTRACT.md) and license. Return decisions from any language. The reviewer scores both policies without executing contributor code. [Audit two rounds](exchange/README.md#audit-a-saved-result-and-compare-independent-rounds) to pinpoint a changed decision, diagnostic or retry classification even when the scores match.
@@ -16,7 +32,7 @@ Run the [WooCommerce PayPal IPN experiment](examples/woocommerce/README.md) to s
 
 [Reserve one adjustment and confirm a verified result](conformance/order-adjustment-v1/README.md). Only a fresh reservation permits a dispatch. An exact retry reuses the confirmed result. The [WooCommerce experiment](examples/woocommerce-adjustments/README.md) checks both policies in an input-only PHP and Python build with simulated provider calls, concurrent submissions and interrupted processing.
 
-## Quickstart (Node.js 20+)
+## Library quickstart (Node.js 20+ for pure checks, Node.js 24 for the full suite)
 
 ```sh
 git clone https://github.com/minikwave/verification-core.git

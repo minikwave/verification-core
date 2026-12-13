@@ -22,6 +22,7 @@ package/examples/identity/package.json
 package/examples/identity/verify.mjs
 package/examples/post-capture.mjs
 package/examples/reconcile.mjs
+package/examples/replay.mjs
 package/examples/review-host.mjs
 package/examples/stripe-recovery.mjs
 package/examples/stripe-refunds/PARTIALS.md
