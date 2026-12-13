@@ -10,6 +10,18 @@ The backup example checks the temporary copy before publishing a destination. Op
 
 Run `node examples/stripe-refunds/quarantine-drill.mjs` for synthetic restores. The drill edits only its own temporary fixtures.
 
+## Recover a missed failure without touching the quarantined original
+
+Stop every writer. Use a private, frozen, standalone SQLite file without sidecars. Keep an independently retained digest and compare it before inspection. `planRefundRecovery(file, host)` is deliberately limited to one overpaid order with a complete list of formerly successful postings and one independently confirmed delayed failure. Unknown or conflicting records, alternate payout requests on that order and an inconsistent proposed balance stay blocked. Never infer a failure from the amount of the excess.
+
+The host supplies the merchant and external approval epoch. Its synchronous `readVerifiedStatement()` adapter must return a trusted, authenticated, current full provider statement, including all pages of refunds and the independently checked net. Never take that object from a browser. The module checks identifiers, currency, amounts, freshness and the exact set of refund IDs. Review the proposed transition including the full failure amount and remaining net. Do not substitute an adjustment equal to the excess.
+
+Use two separate live people and sessions for the reviewer and approver. Bind both grants to the exact plan digest. The host resolves `liveApproval(role,digest)` from current authorization records. Approval and observation ages must be under five minutes. Recheck authority at the external reservation boundary. `releaseRefundCopy(file, target, digest, host)` stages and validates a separate candidate in a private offline directory. The external `claimOnce` must atomically persist the stable key, binding and operator audit outside the restored volume. Only the first claim returns `first`. Return `resume` solely for an interrupted, unpublished reservation with the identical binding, after proving that no previous candidate has been used. Otherwise return `blocked`. Never release a reservation to retry. Mark delivery in the external registry after publication. Resolve uncertain handoffs manually. Retain the registry through future restores.
+
+Only the candidate receives an explicit reversal and an open case. Inspect it and reconcile newer provider activity separately before activating a worker. No live database is switched. This procedure never sends a refund or a payout.
+
+Run `node examples/stripe-refunds/recover-copy.mjs` for a synthetic host and a separate local registry. Run `node examples/stripe-refunds/scan-check.mjs` to check invalidation across two connections. A watch can reuse validation while its own total change count and the connection's [SQLite data version](https://www.sqlite.org/pragma.html#pragma_data_version) are identical under the writer lock. A local write, peer commit, rollback or reopen requires fresh checks. This optimization does not support changing files underneath an open connection.
+
 ## Restore procedure
 
 1. Pause dispatchers, payment workers and automatic retries. Keep read access to the outside provider and release registry. Do not back up temporary credentials. Record the volume, service, last provider observation, open cases and an independent digest.

@@ -1,4 +1,4 @@
-import { assertRefundLedger } from "./refund-integrity.js";
+import { assertRefundLedger, refundGuard } from "./refund-integrity.js";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { forbidden } from "./sqlite-approval.js";
@@ -48,17 +48,19 @@ export function openSqlitePayoutReview(filename, authority) {
     `);
   } catch (e) { db.close(); throw e; }
 
+  const guard = refundGuard(db);
   function atomic(fn) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      assertRefundLedger(db);
+      guard.verify();
       const now = clock();
       if (!Number.isSafeInteger(now) || now < 0) throw Error("Invalid clock");
       const v = fn(now);
-      assertRefundLedger(db);
+      guard.verify();
       db.exec("COMMIT");
       return v;
     } catch (e) {
+      guard.invalidate();
       if (db.isTransaction) db.exec("ROLLBACK");
       throw e;
     }

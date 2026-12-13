@@ -4,6 +4,7 @@ const valid = s => typeof s === "string" && !!s.trim() && !s.includes("\0");
 const amount = s => typeof s === "string" && /^[1-9][0-9]*$/.test(s);
 function reject(reason = "inconsistent evidence") {
   const error = new Error("Refund ledger quarantined: " + reason);
+  error.reason = reason;
   error.code = "ERR_REFUND_QUARANTINED";
   throw error;
 }
@@ -79,4 +80,23 @@ export function verifyRefundSnapshot(filename) {
     assertRefundLedger(db);
     return true;
   } finally { db.close(); }
+}
+
+// Private connection per watch. Read both counters under BEGIN IMMEDIATE.
+// A failed transaction must not keep a successful intermediate validation.
+export function refundGuard(db) {
+  const external = db.prepare("PRAGMA data_version");
+  const local = db.prepare("SELECT total_changes() AS n");
+  let previous;
+  return {
+    verify() {
+      if (!db.isTransaction) throw Error("Refund validation needs a transaction");
+      const stamp = [external.get().data_version,local.get().n];
+      if (previous && stamp.every((value,i)=>value === previous[i])) return false;
+      assertRefundLedger(db);
+      previous = stamp;
+      return true;
+    },
+    invalidate() { previous = undefined; },
+  };
 }

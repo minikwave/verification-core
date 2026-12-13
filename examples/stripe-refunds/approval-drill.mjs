@@ -59,6 +59,9 @@ try {
   denied(()=>propose(review));
   watch.observe(op,1,failure);
   assert.equal(watch.sweep()[0].reason,"failed");
+  assert.equal(watch.sweep()[0].owner,null);
+  denied(()=>propose(review));
+  assert.equal(watch.claim(op,"one"),true);
   denied(()=>review.propose(op,"maker","unverified","proof-1"));
   denied(()=>review.propose(op,"checker","beneficiary-A","proof-1"));
   const no=propose(review);
