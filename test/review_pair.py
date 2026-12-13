@@ -9,7 +9,12 @@ kit, strict, supplemental = map(Path, sys.argv[1:])
 
 
 def check(a, b, expected):
-    p = subprocess.run([sys.executable, "-B", str(kit / "review_pair.py"), str(a), str(b)], capture_output=True)
+    args = ["-B", str(kit / "review_pair.py"), str(a), str(b)]
+    p = subprocess.run([sys.executable, *args], capture_output=True)
+    isolated = subprocess.run([sys.executable, "-I", *args], capture_output=True)
+    assert (isolated.returncode, isolated.stdout, isolated.stderr) == (p.returncode, p.stdout, p.stderr), (
+        "isolated pair check differs", isolated.returncode, p.returncode
+    )
     assert p.returncode == expected, (p.returncode, expected)
     assert b"PRIVATE_INPUT" not in p.stdout + p.stderr
     if expected == 2:
@@ -45,4 +50,5 @@ with TemporaryDirectory() as tmp:
         case["output"] = "PRIVATE_INPUT"
         changed.write_text(json.dumps(doc), encoding="utf8")
         check(*pair, 2)
+print("ISOLATED_PAIR_PASS identical exit codes, summaries and errors in both Python modes")
 print("PAIR_PASS 104 outcomes, swapped, duplicated, missing, both mismatch paths, extra fields held")

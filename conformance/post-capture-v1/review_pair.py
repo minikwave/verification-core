@@ -4,6 +4,9 @@ import json
 from pathlib import Path
 import sys
 
+# Isolated Python omits the script directory. Resolve the helper from the
+# installed kit, independent of the working directory and the report paths.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from compare_reports import FILES, digest, read_report
 
 POLICIES = ("receipt-only", "receipt-or-payment")
