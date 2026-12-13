@@ -1,0 +1,5 @@
+FROM node:24-bookworm-slim
+WORKDIR /audit
+COPY audit.mjs ./
+USER 65534:65534
+CMD ["node","audit.mjs"]
