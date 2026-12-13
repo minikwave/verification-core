@@ -9,7 +9,10 @@ import { request } from "./journal.mjs";
 import { temporary } from "./temporary.mjs";
 import { observation } from "./lifecycle.mjs";
 
-const root = "/data/verification-watch";
+import { fixture } from "./fixture.mjs";
+
+const offline = process.argv[3] === "--fixture";
+const root = offline ? "/data/verification-synthetic-v1" : "/data/verification-stripe-v1";
 const file = root + "/work.sqlite", vault = root + "/temporary.bin";
 const hash = value => createHash("sha256").update(value).digest("hex").slice(0, 20);
 const log = (event, fields) => console.log("WATCH", JSON.stringify({ event, ...fields }));
@@ -73,8 +76,12 @@ async function main() {
   process.setgid(65534);
   process.setuid(65534);
   const identity = { deployment: hash(deployment), instance: hash(replica), volume: hash(volume) };
-  log("mounted", identity);
-  if ((phase === "--temporary") === existsSync(file)) throw Error("guard");
+  log("mounted", { ...identity, source: offline ? "fixture" : "stripe" });
+  if (phase === "--temporary" && existsSync(file)) {
+    log("guarded", { dispatch: false });
+    return;
+  }
+  if (phase !== "--temporary" && !existsSync(file)) throw Error("guard");
   const db = new DatabaseSync(file);
   db.exec("PRAGMA synchronous=FULL; PRAGMA busy_timeout=10000");
   const watch = openSqliteRefundWatch(file, { reviewAfterMs: 60000 });
@@ -82,14 +89,18 @@ async function main() {
   delete process.env.VC_QA_WRAP;
   try {
     if (phase === "--temporary") {
-      assert.equal(wrap.length, 32);
+      if (!offline) assert.equal(wrap.length, 32);
       const run = randomUUID();
       db.exec(`CREATE TABLE experiment(run TEXT, start TEXT, replacement TEXT, digest TEXT);
         CREATE TABLE fixture(label TEXT PRIMARY KEY, charge TEXT, sent INTEGER NOT NULL);`);
       db.prepare("INSERT INTO experiment VALUES(?,?,NULL,NULL)").run(run, JSON.stringify(identity));
-      const key = temporary(process.argv[3]);
-      lock(key, wrap, run);
-      const provider = stripe(key);
+      let provider;
+      if (offline) provider = fixture(root, false);
+      else {
+        const key = temporary(process.argv[3]);
+        lock(key, wrap, run);
+        provider = stripe(key);
+      }
       for (const [label, method, minor] of templates) {
         const order = await provider.create(run + "-" + label, method);
         const input = request(order, label, minor);
@@ -132,8 +143,8 @@ async function main() {
       return;
     }
 
-    assert.ok(!saved.digest && Date.now() - statSync(vault).mtimeMs < 3600000);
-    const provider = stripe(unlock(wrap, saved.run));
+    assert.ok(!saved.digest && (offline || Date.now() - statSync(vault).mtimeMs < 3600000));
+    const provider = offline ? fixture(root, true) : stripe(unlock(wrap, saved.run));
     const charges = new Map(db.prepare("SELECT * FROM fixture").all().map(x => [x.label, x.charge]));
     assert.equal(charges.size, 4);
     // No payment or refund creation path below. Query successful jobs too.
@@ -169,8 +180,8 @@ async function main() {
         assert.equal(provider.calls.refunds, 0);
         const report = inspect(watch, db);
         db.prepare("UPDATE experiment SET replacement=?,digest=?").run(JSON.stringify(identity),report.ledger);
-        unlinkSync(vault);
-        log("recovered", { ...report, scans: scan+1, sends: 0, reads: provider.calls, credentialRemoved: true,
+        if (!offline) unlinkSync(vault);
+        log("recovered", { ...report, scans: scan+1, sends: 0, reads: provider.calls, credentialRemoved: !offline,
           unresolvedAgeSeconds: Math.floor((Date.now()-jobs[2].deadline)/1000)+60 });
         return;
       }
