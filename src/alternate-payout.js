@@ -50,20 +50,11 @@ export function openSqlitePayoutReview(filename, authority) {
 
   const guard = refundGuard(db);
   function atomic(fn) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      guard.verify();
+    return guard.transaction(() => {
       const now = clock();
       if (!Number.isSafeInteger(now) || now < 0) throw Error("Invalid clock");
-      const v = fn(now);
-      guard.verify();
-      db.exec("COMMIT");
-      return v;
-    } catch (e) {
-      guard.invalidate();
-      if (db.isTransaction) db.exec("ROLLBACK");
-      throw e;
-    }
+      return fn(now);
+    });
   }
   function session(operatorId, sessionId, role) {
     if (!id(operatorId) || !id(sessionId) ||

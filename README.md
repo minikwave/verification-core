@@ -6,6 +6,23 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
 
+## Install the tagged release
+
+Download `minikwave-verification-core-0.1.0.tgz` and `SHA256SUMS.txt` from [v0.1.0](https://github.com/minikwave/verification-core/releases/tag/v0.1.0). Check the archive digest against the release before installing.
+
+```sh
+npm install --ignore-scripts ./minikwave-verification-core-0.1.0.tgz
+node node_modules/@minikwave/verification-core/examples/replay.mjs
+```
+
+| Feature | Runtime |
+| --- | --- |
+| In-memory checks, capture decisions and offline replay | Node.js 20+ |
+| SQLite refund watch, duplicate claims, external recovery and review | Node.js 22.14+ with built-in SQLite |
+| Local SQL work handlers | Requires the native SQLite authorizer. Use Node.js 24.22.3 or a compatible build. |
+
+The local handler rejects unsupported runtimes before running application SQL. The Node 22.14 test job still exercises external recovery, duplicate ownership, refund integrity and the installed package. On that runtime the refund scan reads one table into memory at a time. The optional checkout snapshot example uses SQLite VACUUM INTO on builds without the native backup API. A logical copy can have a different file digest. Retain the newly returned digest separately.
+
 ## Verify a decision in under a minute
 
 If a receipt omits the amount but a second authenticated record supplies it, should an agent continue? Try both policies on the same data. Use Node.js 24 and a checkout or source ZIP. No package installation, accounts, payment keys or network access are needed after downloading.
@@ -116,7 +133,7 @@ Branch on `use` before performing work. Both `first-use` and `retry` have `mayCo
 
 ### Share a SQLite ledger across processes
 
-Use Node.js 24 with the built-in `node:sqlite` module for the optional SQLite adapter. Keep one connection per worker and open the same file on local persistent storage. The main import and in-memory ledger still work on Node.js 20+.
+Use the runtime table above for the optional `node:sqlite` adapter. Keep one connection per worker and open the same file on local persistent storage. The main import and in-memory ledger still work on Node.js 20+.
 
 ```js
 import { decideCapture } from "@minikwave/verification-core";
@@ -320,7 +337,7 @@ Only a matching test authorization with a full capturable balance, an uncaptured
 
 `evidenceCheck` requires a separate caller-provided evidence entry. `exactAmountCheck` compares canonical integer minor-unit strings and currency identifiers; no floating-point money conversion. Missing evidence fails closed. Caller-provided validators must be trusted, synchronous code; only literal true passes. Do not accept a tool's self-reported receipt as authenticated evidence. The caller must independently authenticate provider data and bind it to the operation. This library checks declared conditions, not factual truth, authorization, or cryptographic authenticity. The pure checks perform no network I/O. The SQLite adapter calls the trusted handlers supplied by the application. The optional Stripe example sends test requests only.
 
-Examples are synthetic and provider-neutral. OpenAI Agents SDK, Claude Agent SDK and MCP adapters are planned; no official partnership or external adoption is claimed. The package is not yet published on npm. See ROADMAP.md and SECURITY.md.
+Examples are synthetic and provider-neutral. OpenAI Agents SDK, Claude Agent SDK and MCP adapters are planned; no official partnership or external adoption is claimed. The tagged archive can be installed independently of npm registry access. See ROADMAP.md and SECURITY.md.
 
 ## Development
 

@@ -23,22 +23,13 @@ try {
   }
   db.exec("COMMIT");
   const guard=refundGuard(db);
-  let scans=0;
-  function run(fn=()=>{}) {
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      scans+=Number(guard.verify());
-      fn();
-      scans+=Number(guard.verify());
-      db.exec("COMMIT");
-    } catch(e) {guard.invalidate(); db.exec("ROLLBACK");throw e;}
-  }
+  const run=(fn=()=>{})=>guard.transaction(fn);
   for (let i=0;i<100;i++) run();
-  assert.equal(scans,1);
+  assert.equal(guard.scans,1);
   const mismatch="UPDATE rw_entries SET minor='101' WHERE op='p4999'";
   assert.throws(()=>run(()=>db.exec(mismatch)),{code:"ERR_REFUND_QUARANTINED"});
   run();
-  assert.equal(scans,2);
+  assert.equal(guard.scans,2);
   peer.exec(mismatch);
   assert.throws(()=>run(),{code:"ERR_REFUND_QUARANTINED"});
   console.log("SCAN_PASS 5000 orders, 100 unchanged transactions, 1 full scan, local + peer drift blocked");

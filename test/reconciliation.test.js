@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 import { decideCapture } from "@minikwave/verification-core";
 
 const sqlite = process.getBuiltinModule?.("node:sqlite");
-const sqliteTest = sqlite?.DatabaseSync.prototype.setAuthorizer ? test : test.skip;
+const sqliteTest = sqlite ? test : test.skip;
+const localTest = sqlite?.DatabaseSync.prototype.setAuthorizer ? test : test.skip;
 const { openSqliteCaptureLedger: open } = sqlite ? await import("@minikwave/verification-core/sqlite") : {};
 const cli = fileURLToPath(new URL("../fixtures/review-client.mjs", import.meta.url));
 const resolveOperator = token => ({
@@ -191,7 +192,7 @@ const operator = { credential: "read", attempt: 1 };
 const approver = { credential: "approve", attempt: 1 };
 const negative = record("order", "not-processed");
 
-sqliteTest("age starts at admission or dispatch, survives restart and never resets on retry", async t => {
+localTest("age starts at admission or dispatch, survives restart and never resets on retry", async t => {
   const app = setup(t);
   const ledger = app.connect();
   const local = app.connect("local");

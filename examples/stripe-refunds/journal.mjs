@@ -80,7 +80,10 @@ export function journal(file) {
       db.exec("COMMIT");
       return count;
     } catch (e) {
-      if (db.isTransaction) db.exec("ROLLBACK");
+      if (db.isTransaction !== false) {
+        try { db.exec("ROLLBACK"); }
+        catch { try { db.close(); } catch {} }
+      }
       throw e;
     }
   }

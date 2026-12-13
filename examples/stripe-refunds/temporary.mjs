@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 // Optional Linux runner. No stored profile, interactive fallback or CLI output in logs.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -27,7 +28,7 @@ export function temporary(email) {
   }
 }
 
-if (import.meta.main) try {
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) try {
   const key = temporary(process.argv[3]);
   console.log("STRIPE_TEMPORARY_READY");
   await sandbox(key);

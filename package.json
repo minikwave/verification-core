@@ -63,5 +63,19 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/minikwave/verification-core.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "agent",
+    "verification",
+    "evidence",
+    "idempotency",
+    "receipts"
+  ],
+  "bugs": {
+    "url": "https://github.com/minikwave/verification-core/issues"
   }
 }
