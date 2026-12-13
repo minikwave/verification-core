@@ -8,7 +8,7 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 ## Bring your own tool
 
-[Exchange input and result files](exchange/README.md) to compare both evidence policies without sharing a verifier. A reviewer issues 104 synthetic requests. The developer only needs the input file, [decision contract](exchange/CONTRACT.md) and license. Return decisions from any language. The reviewer scores both policies without executing contributor code.
+[Exchange input and result files](exchange/README.md) to compare both evidence policies without sharing a verifier. A reviewer issues 104 synthetic requests. The developer only needs the input file, [decision contract](exchange/CONTRACT.md) and license. Return decisions from any language. The reviewer scores both policies without executing contributor code. [Audit two rounds](exchange/README.md#audit-a-saved-result-and-compare-independent-rounds) to pinpoint a changed decision, diagnostic or retry classification even when the scores match.
 
 ## Quickstart (Node.js 20+)
 

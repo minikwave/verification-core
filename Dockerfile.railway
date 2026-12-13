@@ -1,11 +1,17 @@
+FROM golang:1.25-bookworm AS gofixture
+WORKDIR /example
+COPY examples/go-adapter/main.go examples/go-adapter/main_test.go ./
+ENV GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=0
+RUN go version && go test -v main.go main_test.go && go build -trimpath -o /vc-go main.go
+
 # A separate participant stage receives only synthetic inputs and a text contract.
 FROM python:3.12-slim AS issuer
 WORKDIR /audit
 COPY LICENSE ./
-COPY exchange/CONTRACT.md exchange/exchange.py exchange/answer.py ./exchange/
+COPY exchange/CONTRACT.md exchange/exchange.py exchange/audit.py exchange/answer.py ./exchange/
 COPY conformance/post-capture-v1/cases.json conformance/post-capture-v1/binding-cases.json conformance/post-capture-v1/reuse-cases.json conformance/post-capture-v1/policy-overrides.json conformance/post-capture-v1/check.py conformance/post-capture-v1/compare_reports.py conformance/post-capture-v1/review_pair.py ./conformance/post-capture-v1/
 ARG RAILWAY_GIT_COMMIT_SHA
-RUN test -n "${RAILWAY_GIT_COMMIT_SHA:-local}" && python -I -B exchange/exchange.py issue round
+RUN test -n "${RAILWAY_GIT_COMMIT_SHA:-local}" && python -I -B exchange/exchange.py issue round && python -I -B exchange/exchange.py issue second
 
 FROM ruby:3.3-slim AS participant
 WORKDIR /participant
@@ -13,16 +19,20 @@ COPY --from=issuer /audit/round/send/ ./
 COPY test/participant.rb ./
 RUN test "$(ls -A | wc -l)" = 4 && ruby --version && ruby participant.rb < requests.jsonl > /answers.jsonl
 
+FROM python:3.12-slim AS secondtool
+WORKDIR /participant
+COPY --from=issuer /audit/second/send/ ./
+COPY --from=gofixture /vc-go ./vc-go
+COPY exchange/bridge.py ./
+RUN test "$(ls -A | wc -l)" = 5 && python -I -B bridge.py requests.jsonl /go.jsonl -- ./vc-go
+
 FROM issuer AS audited
 COPY --from=participant /answers.jsonl /answers.jsonl
 COPY test/exchange.py ./test/
-RUN python -I -B test/exchange.py round /answers.jsonl && touch /exchange-passed
-
-FROM golang:1.25-bookworm AS gofixture
-WORKDIR /example
-COPY examples/go-adapter/main.go examples/go-adapter/main_test.go ./
-ENV GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=0
-RUN go version && go test -v main.go main_test.go && go build -trimpath -o /vc-go main.go
+RUN python -I -B test/exchange.py round /answers.jsonl
+COPY --from=secondtool /go.jsonl /go.jsonl
+COPY test/exchange_audit.py ./test/
+RUN python -I -B test/exchange_audit.py round /answers.jsonl second /go.jsonl && touch /exchange-passed
 
 FROM node:24-bookworm AS checks
 WORKDIR /check
