@@ -9,4 +9,5 @@ COPY examples/stripe-refunds/ ./examples/stripe-refunds/
 USER 65534:65534
 RUN node examples/stripe-refunds/offline.mjs
 # No credential or Stripe API call at build time. Opt in via a runtime command.
-CMD ["node", "examples/stripe-refunds/offline.mjs"]
+USER 0:0
+CMD ["node","examples/stripe-refunds/volume.mjs","--temporary","--fixture"]
