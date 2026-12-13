@@ -139,3 +139,5 @@ export function openSqliteAdjustmentLedger(filename, order, policy = "receipt-on
     throw error;
   }
 }
+
+export { openSqliteRefundWatch } from "./refund-watch.js";

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sandbox } from "./run.mjs";
 
-function temporary(email) {
+export function temporary(email) {
   if (process.argv[2] !== "--temporary" || !/^[^@\s]+@[^@\s]+$/.test(email)) throw Error("opt-in");
   const home = mkdtempSync(join(tmpdir(), "stripe-"));
   try {
@@ -27,7 +27,7 @@ function temporary(email) {
   }
 }
 
-try {
+if (import.meta.main) try {
   const key = temporary(process.argv[3]);
   console.log("STRIPE_TEMPORARY_READY");
   await sandbox(key);

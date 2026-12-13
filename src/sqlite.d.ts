@@ -1,4 +1,4 @@
-import type { AdjustmentOrder, AdjustmentLedger, CapturePolicy } from "./index.js";
+import type { AdjustmentOrder, AdjustmentRequest, AdjustmentLedger, CapturePolicy } from "./index.js";
 import type { CaptureLedger } from "./index.js";
 
 export type WorkMode = "local" | "external";
@@ -94,3 +94,30 @@ export declare function openSqliteCaptureLedger(
 
 /** Keep the initial order and policy fixed when reopening this file. */
 export declare function openSqliteAdjustmentLedger(filename: string, order: AdjustmentOrder, policy?: CapturePolicy): AdjustmentLedger & { close(): void };
+
+export type RefundObservation = {
+  operationId: string; adjustmentId: string; evidenceId: string; action: "refund";
+  orderId: string; transactionId: string; currency: string; amountMinor: string; refundId: string;
+  status: "pending" | "requires_action" | "succeeded" | "failed" | "canceled";
+  failureId?: string | null; reason?: string | null;
+};
+export interface RefundJob {
+  order: AdjustmentOrder; input: AdjustmentRequest; deadline: number; version: number;
+  status: RefundObservation["status"] | "unknown"; refund: string | null;
+  failure: string | null; reason: string | null; problem: string | null;
+}
+export interface RefundCase {
+  op: string; reason: string; owner: string | null; opened: number; resolved: null;
+}
+/** Use only with authenticated, complete provider observations and trusted approvals. */
+export declare function openSqliteRefundWatch(filename: string,
+  options?: { reviewAfterMs?: number; clock?: () => number }): {
+  reserve(order: AdjustmentOrder, input: AdjustmentRequest): "reserved" | "retry" | "conflict" | "blocked";
+  observe(op: string, version: number, proof: RefundObservation | null): RefundObservation["status"] | "stale" | "hold";
+  jobs(): RefundJob[];
+  sweep(): RefundCase[];
+  claim(op: string, owner: string): boolean;
+  entries(): { op: string; kind: "refund" | "reversal"; minor: string; at: number }[];
+  history(): { seq: number; op: string; event: string; at: number }[];
+  close(): void;
+};

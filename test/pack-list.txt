@@ -30,6 +30,7 @@ package/src/adjustments.js
 package/src/capture-use.js
 package/src/index.d.ts
 package/src/index.js
+package/src/refund-watch.js
 package/src/sqlite-approval.js
 package/src/sqlite-review.js
 package/src/sqlite-work.js
