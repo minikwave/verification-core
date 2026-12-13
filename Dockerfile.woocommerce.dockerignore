@@ -1,0 +1,15 @@
+*
+!LICENSE
+!exchange/CONTRACT.md
+!exchange/exchange.py
+!exchange/answer.py
+!exchange/audit.py
+!conformance/post-capture-v1/*cases.json
+!conformance/post-capture-v1/policy-overrides.json
+!conformance/post-capture-v1/check.py
+!conformance/post-capture-v1/compare_reports.py
+!conformance/post-capture-v1/review_pair.py
+!examples/woocommerce/fetch.py
+!examples/woocommerce/participant.py
+!examples/woocommerce/gateway.php
+!examples/woocommerce/review.py
