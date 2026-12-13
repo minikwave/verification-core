@@ -6,6 +6,8 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
 
+[Try the x402receipts integration](examples/x402-receipts/README.md) with synthetic HTTP requests and two recorded SDK versions. The example covers missing prices, conflicting evidence and repeated delivery without a wallet.
+
 ## Install the tagged release
 
 Download `minikwave-verification-core-0.1.0.tgz` and `SHA256SUMS.txt` from [v0.1.0](https://github.com/minikwave/verification-core/releases/tag/v0.1.0). Check the archive digest against the release before installing.
