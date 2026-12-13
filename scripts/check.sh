@@ -6,6 +6,7 @@ node --version
 npm run build
 npm run lint
 npm test
+node examples/stripe-refunds/offline.mjs
 
 consumer=$(mktemp -d)
 trap 'rm -rf "$consumer"' EXIT
