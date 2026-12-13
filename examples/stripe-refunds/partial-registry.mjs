@@ -1,0 +1,52 @@
+// A dedicated PostgreSQL schema outside the SQLite restore boundary.
+// Provision once only. Never create a missing registry as a side effect of replay.
+export async function provision(db) {
+  await db.query(`CREATE SCHEMA IF NOT EXISTS vc_partial_qa;
+    CREATE TABLE IF NOT EXISTS vc_partial_qa.runs (
+      run text PRIMARY KEY, phase text NOT NULL, created timestamptz NOT NULL DEFAULT now(),
+      vault bytea, initial_hash text, initial_volume text, initial_deploy text
+    );
+    CREATE TABLE IF NOT EXISTS vc_partial_qa.dispatch (
+      op text PRIMARY KEY, run text NOT NULL REFERENCES vc_partial_qa.runs(run), ordinal int NOT NULL,
+      UNIQUE(run,ordinal)
+    );
+    CREATE TABLE IF NOT EXISTS vc_partial_qa.postings (
+      op text PRIMARY KEY REFERENCES vc_partial_qa.dispatch(op), payment text NOT NULL,
+      refund text UNIQUE NOT NULL, evidence text UNIQUE NOT NULL, adjustment text UNIQUE NOT NULL,
+      amount bigint NOT NULL CHECK(amount>0), currency text NOT NULL
+    )`);
+}
+
+export function postgresRegistry(db,run) {
+  return {
+    async reserve(operation,index) {
+      return (await db.query("INSERT INTO vc_partial_qa.dispatch VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING op",
+        [operation,run,index])).rowCount===1;
+    },
+    async record(rows) {
+      await db.query("BEGIN");
+      try{
+        let added=0;
+        for(const row of [...rows].sort((a,b)=>a.operation.localeCompare(b.operation))){
+          const values=[row.operation,row.payment,row.refund,row.evidence,row.adjustment,row.amount,row.currency];
+          const r=await db.query(`INSERT INTO vc_partial_qa.postings
+            SELECT $1,$2,$3,$4,$5,$6::bigint,$7 WHERE EXISTS (
+              SELECT 1 FROM vc_partial_qa.dispatch WHERE op=$1 AND run=$8)
+            ON CONFLICT DO NOTHING RETURNING op`,[...values,run]);
+          if(r.rowCount===1){added++;continue;}
+          const match=await db.query(`SELECT 1 FROM vc_partial_qa.postings p JOIN vc_partial_qa.dispatch d USING(op)
+            WHERE p.op=$1 AND p.payment=$2 AND p.refund=$3 AND p.evidence=$4 AND p.adjustment=$5
+            AND p.amount=$6 AND p.currency=$7 AND d.run=$8`,[...values,run]);
+          if(match.rowCount!==1)throw Error("Conflicting external record");
+        }
+        await db.query("COMMIT");
+        return added;
+      }catch(e){await db.query("ROLLBACK");throw e;}
+    },
+    async count(){
+      return (await db.query(`SELECT count(*)::int AS posted,coalesce(sum(p.amount),0)::text AS net,
+        count(DISTINCT p.refund)::int AS unique_refunds, count(DISTINCT p.payment)::int AS payments
+        FROM vc_partial_qa.postings p JOIN vc_partial_qa.dispatch d USING(op) WHERE d.run=$1`,[run])).rows[0];
+    }
+  };
+}
