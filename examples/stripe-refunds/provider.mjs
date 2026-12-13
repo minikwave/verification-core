@@ -1,0 +1,80 @@
+import { metadata } from "./journal.mjs";
+
+// The runner calls this only for brand new synthetic intents from this process.
+export function stripe(key) {
+  if (!/^(sk|rk|rkcs)_test_[a-zA-Z0-9]+$/.test(key)) throw Error("Test key required");
+  const calls = { intents: 0, refunds: 0, lists: 0, details: 0, charges: 0 };
+  async function api(kind, endpoint, data, idem) {
+    calls[kind]++;
+    const response = await fetch("https://api.stripe.com/v1/" + endpoint, {
+      method: data ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(20000),
+      headers: { "Stripe-Version": "2024-06-20", Authorization: "Bearer " + key,
+        ...(idem && { "Idempotency-Key": idem }) },
+      body: data && new URLSearchParams(data),
+    });
+    if (!response.ok || !response.headers.get("request-id")) {
+      throw Error("Stripe " + kind + " HTTP " + response.status);
+    }
+    return response.json();
+  }
+  const owned = new Map();
+  function scope(order) {
+    if (owned.get(order.transactionId) !== JSON.stringify(order)) throw Error("Unknown order");
+  }
+  return {
+    calls,
+    async create(orderId) {
+      const intent = await api("intents", "payment_intents", {
+        amount: "1000", currency: "usd", "payment_method_types[]": "card",
+        payment_method: "pm_card_visa", confirm: "true", "metadata[order]": orderId,
+      }, "payment-" + orderId);
+      if (intent.object !== "payment_intent" || intent.livemode !== false ||
+          intent.status !== "succeeded" || intent.amount_received !== 1000 || intent.amount !== 1000 ||
+          intent.currency !== "usd" || intent.metadata?.order !== orderId ||
+          !/^pi_[a-zA-Z0-9]+$/.test(intent.id) || !/^ch_[a-zA-Z0-9]+$/.test(intent.latest_charge)) {
+        throw Error("Unexpected payment");
+      }
+      const order = { orderId, transactionId: intent.id, charge: intent.latest_charge,
+        currency: "USD", paidMinor: "1000" };
+      owned.set(intent.id, JSON.stringify(order));
+      return order;
+    },
+    async send(order, input) {
+      scope(order);
+      const data = { payment_intent: order.transactionId, amount: input.amountMinor };
+      for (const [k, v] of Object.entries(metadata(order, input))) data["metadata[" + k + "]"] = v;
+      const result = await api("refunds", "refunds", data, "refund-" + input.operationId);
+      if (result.object !== "refund" || result.status !== "succeeded") throw Error("Refund not successful");
+      // Never give the recovery worker the id or a copy of this response.
+    },
+    async read(order) {
+      scope(order);
+      const refunds = [], seen = new Set();
+      // Small page size deliberately exercises pagination on the third partial.
+      const params = new URLSearchParams({ payment_intent: order.transactionId, limit: "2" });
+      for (;;) {
+        const page = await api("lists", "refunds?" + params);
+        if (page.object !== "list" || !Array.isArray(page.data) ||
+            typeof page.has_more !== "boolean" || (page.has_more && !page.data.length)) throw Error("Bad page");
+        for (const item of page.data) {
+          if (!/^re_[a-zA-Z0-9]+$/.test(item.id) || seen.has(item.id) || seen.size >= 32 ||
+              item.payment_intent !== order.transactionId || item.charge !== order.charge ||
+              item.status !== "succeeded") throw Error("Ambiguous list");
+          seen.add(item.id);
+          const detail = await api("details", "refunds/" + item.id);
+          if (["id", "object", "amount", "currency", "payment_intent", "charge", "status"].some(k =>
+            item[k] !== detail[k]) || ["operation", "order", "adjustment", "evidence"].some(k =>
+            item.metadata?.[k] !== detail.metadata?.[k])) throw Error("Conflicting refund");
+          refunds.push(detail);
+          params.set("starting_after", item.id);
+        }
+        if (!page.has_more) break;
+      }
+      const c = await api("charges", "charges/" + order.charge);
+      // Narrow the data crossing the test relay to reconciliation evidence.
+      const fields = ["id", "object", "livemode", "paid", "captured", "status", "payment_intent",
+        "metadata", "currency", "amount", "amount_captured", "amount_refunded", "refunded"];
+      return { refunds, charge: Object.fromEntries(fields.map(k => [k, c[k]])) };
+    },
+  };
+}

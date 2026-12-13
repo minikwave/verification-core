@@ -278,6 +278,10 @@ Upgrade workers together. Previously dispatched rows have unknown age (`null`) a
 
 Run `node --test test/sqlite.test.js test/recovery.test.js test/reconciliation.test.js` on a supported Node.js 24 checkout. The tests race workers, kill HTTP servers at seven checkpoints per policy and exercise the operator CLI against an independent loopback provider. The [evidence-use contract](conformance/post-capture-v1/README.md#evidence-use-and-retries) covers the underlying checks.
 
+### Refunds after a lost response or worker crash
+
+[Run the recovery drill](examples/stripe-refunds/README.md) with an offline fixture or an opt-in Stripe sandbox. The drill checks full and equal partial refunds against the charge, paginated history, individual refunds and SQLite postings. Only the offline drill runs in the default suite.
+
 ### Optional Stripe sandbox verification
 
 The [sandbox-only adapter](examples/stripe-sandbox.mjs) and [integration test](examples/stripe-recovery.mjs) use Stripe's [test PaymentMethod](https://docs.stripe.com/testing) and [separate authorization and capture](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method). The integration test is opt-in. No external key or payment request is needed by the default suite or CI.
