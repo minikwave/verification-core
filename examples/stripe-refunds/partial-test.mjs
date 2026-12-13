@@ -1,0 +1,63 @@
+// Node 22.13+; no network or provider credentials.
+import assert from "node:assert/strict";
+import { mkdtempSync,copyFileSync,rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { openSqliteRefundWatch } from "@minikwave/verification-core/sqlite";
+import { request,metadata } from "./journal.mjs";
+import { projectPartials } from "./partial-project.mjs";
+
+const order={orderId:"store1",charge:"ch_abc",transactionId:"pi_abc",currency:"USD",paidMinor:"1000"};
+const inputs=[200,300,150].map((amount,i)=>request(order,"part-"+i,amount));
+const history=n=>({
+  charge:{object:"charge",id:order.charge,livemode:false,paid:true,captured:true,status:"succeeded",
+    metadata:{order:order.orderId},payment_intent:order.transactionId,currency:"usd",amount:1000,
+    amount_captured:1000,amount_refunded:[0,200,500,650][n],refunded:false},
+  refunds:inputs.slice(0,n).map((input,i)=>({object:"refund",id:"re_test"+i,charge:order.charge,
+    payment_intent:order.transactionId,currency:"usd",status:"succeeded",amount:Number(input.amountMinor),
+    metadata:metadata(order,input)})).reverse()
+});
+const root=mkdtempSync(join(tmpdir(),"partials-"));
+const file=join(root,"current"),backup=join(root,"earlier");
+const postings=new Map();
+const registry={async record(rows){
+  const before=postings.size;
+  for(const row of rows)if(postings.has(row.operation))assert.deepEqual(row,postings.get(row.operation));
+  for(const row of rows)postings.set(row.operation,row);
+  return postings.size-before;
+}};
+let watch=openSqliteRefundWatch(file);
+const project=(n,h=history(n),r=registry)=>projectPartials({watch,order,
+  merchant:"store1",inputs:inputs.slice(0,n),history:h,registry:r});
+try {
+  assert.equal((await project(1)).added,1);
+  watch.close();copyFileSync(file,backup);
+  watch=openSqliteRefundWatch(file);
+  assert.equal((await project(2)).net,"500");
+  assert.equal(watch.reserve(order,inputs[2]),"reserved");
+  watch.close();
+  watch=openSqliteRefundWatch(backup);
+  for(const mutate of [
+    h=>h.refunds.pop(), h=>h.refunds.push(h.refunds[0]),h=>h.refunds[0].id=h.refunds[1].id,
+    h=>h.refunds[0].status="pending",h=>h.refunds[0].failure_reason="expired_or_canceled_card",
+    h=>h.refunds[1].id="re_changed",h=>h.refunds[0].amount=149,
+    h=>h.refunds[0].metadata.operation="different",h=>h.charge.amount_refunded=1001,
+    h=>h.charge.livemode=true,h=>h.refunds[0].currency="eur",h=>h.refunds[0].payment_intent="pi_other"
+  ]){
+    const bad=history(3);mutate(bad);
+    await assert.rejects(project(3,bad));
+    assert.equal(watch.entries().length,1);assert.equal(postings.size,2);
+  }
+  await assert.rejects(project(3,history(3),{async record(){throw Error("offline");}}));
+  assert.equal(watch.entries().length,1);
+  // A crash between stores must not hide an unfinished local update.
+  await assert.rejects(project(3,history(3),{async record(rows){
+    await registry.record(rows);throw Error("lost response");
+  }}));
+  assert.equal(postings.size,3);assert.equal(watch.entries().length,1);
+  assert.deepEqual(await project(3),{added:0,reused:3,rebuilt:2,entries:3,net:"650"});
+  watch.close();watch=openSqliteRefundWatch(backup);
+  assert.equal((await project(3)).rebuilt,0);
+  assert.deepEqual(watch.sweep(),[]);
+  console.log("PARTIAL_PASS 12 conflicts, registry outage, lost commit reply, rebuilt 2, replay 0, total 650");
+} finally {watch.close();rmSync(root,{recursive:true,force:true});}

@@ -7,6 +7,7 @@ npm run build
 npm run lint
 npm test
 node examples/stripe-refunds/offline.mjs
+node examples/stripe-refunds/partial-test.mjs
 node examples/stripe-refunds/scan-check.mjs
 node examples/stripe-refunds/compare-drill.mjs --fixture
 

@@ -68,3 +68,5 @@ For a new set of fresh synthetic payments only, the three commands accept the sa
 ### Reopened cases
 
 An unresolved case retains its owner across repeated observations. A new failure after resolution reopens the case without an owner. The previous assignment stays in history. Require a fresh claim by an authorized operator before proposing any alternative payout. This rule applies to new transitions and leaves existing open cases intact.
+
+See [multiple partial refunds after a volume restore](PARTIALS.md) for the independent PostgreSQL registry drill.
