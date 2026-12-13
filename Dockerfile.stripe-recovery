@@ -3,10 +3,11 @@ WORKDIR /check
 RUN curl -fsSL https://github.com/stripe/stripe-cli/releases/download/v1.56.3/stripe_1.56.3_linux_x86_64.tar.gz -o /tmp/cli.tgz \
  && echo "ecb0dd0bcd62c66e57e8a6f5124ff0fad2400b1bb046566eadff5d6280369a42  /tmp/cli.tgz" | sha256sum -c - \
  && tar -xzf /tmp/cli.tgz -C /usr/local/bin stripe && rm /tmp/cli.tgz
+RUN npm install --prefix /opt/registry --ignore-scripts --no-audit --no-fund pg@8.16.3 && ln -s /opt/registry/node_modules /check/node_modules
 COPY package.json ./
 COPY src/ ./src/
 COPY examples/stripe-refunds/ ./examples/stripe-refunds/
 USER 65534:65534
 RUN node examples/stripe-refunds/offline.mjs
-# No credential or Stripe API call at build time. Opt in via a runtime command.
-CMD ["node", "examples/stripe-refunds/offline.mjs"]
+USER 0:0
+CMD ["node","examples/stripe-refunds/multi-volume.mjs","--temporary","110483037+minikwave@users.noreply.github.com","partials-3fb4cc53d9ab"]
