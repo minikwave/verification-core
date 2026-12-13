@@ -1,6 +1,6 @@
 import { metadata } from "./journal.mjs";
 
-// The runner calls this only for brand new synthetic intents from this process.
+// Only synthetic test intents. Resuming a test requires a trusted persisted descriptor.
 export function stripe(key) {
   if (!/^(sk|rk|rkcs)_test_[a-zA-Z0-9]+$/.test(key)) throw Error("Test key required");
   const calls = { intents: 0, refunds: 0, lists: 0, details: 0, charges: 0 };
@@ -40,6 +40,17 @@ export function stripe(key) {
         currency: "USD", paidMinor: "1000" };
       owned.set(intent.id, JSON.stringify(order));
       return order;
+    },
+    async resumeFixture(order) {
+      if (!/^pi_[a-zA-Z0-9]+$/.test(order.transactionId) || !/^ch_[a-zA-Z0-9]+$/.test(order.charge) ||
+          !/^vc-partials-[0-9a-f-]{36}$/.test(order.orderId)) throw Error("Unknown test run");
+      const intent = await api("intents", "payment_intents/" + order.transactionId);
+      if (intent.object !== "payment_intent" || intent.id !== order.transactionId ||
+          intent.livemode !== false || intent.status !== "succeeded" || intent.amount !== 1000 ||
+          intent.amount_received !== 1000 || order.paidMinor !== "1000" || order.currency !== "USD" ||
+          intent.currency !== "usd" || intent.latest_charge !== order.charge ||
+          intent.metadata?.order !== order.orderId) throw Error("Test order changed");
+      owned.set(intent.id, JSON.stringify(order));
     },
     async send(order, input, monitor = false) {
       scope(order);
