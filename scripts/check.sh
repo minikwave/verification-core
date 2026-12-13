@@ -8,6 +8,7 @@ npm run lint
 npm test
 node examples/stripe-refunds/offline.mjs
 node examples/stripe-refunds/scan-check.mjs
+node examples/stripe-refunds/compare-drill.mjs --fixture
 
 consumer=$(mktemp -d)
 trap 'rm -rf "$consumer"' EXIT

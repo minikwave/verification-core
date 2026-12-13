@@ -56,3 +56,13 @@ Use `openSqlitePayoutReview(filename, authority)` from `@minikwave/verification-
 4. The reviewer calls `confirm(proposal, credential)`. Close the case only after a matching, current successful payment. A recorded failure reversal is preserved separately. `history(operationId, credential)` exposes the audit events to authenticated approvers.
 
 The drill uses synthetic role and payment evidence and a separate local SQLite file as the outside registry. It snapshots an approved but unused proposal, consumes it on the original ledger, restores the earlier image and repeats the request. The changed epoch invalidates the old approval and the registry blocks a second instruction even after fresh approval. No real transfer occurs.
+
+## Test a restored ledger against provider history
+
+Run `node examples/stripe-refunds/compare-drill.mjs --fixture` for a local, network-free drill on Node 24. The same runtime code can run once on an isolated Railway verification service with Dockerfile.stripe-recovery, the CLI and a dedicated mounted /data directory. The opt-in entrypoint starts as root only for exclusive directory creation, then drops privileges before requesting the temporary test sandbox. Never supply production keys. Never restart a send after a lost response. Use a fresh scope only for a genuinely new test.
+
+The drill uses one sandbox merchant and one refund per separate payment. It snapshots an initially successful refund, a pending refund, and an approved intent before its POST. The remote history must show a delayed failure with a failure balance transaction, one settled partial and one settled full refund. Read the complete refund list, each detail and the corresponding charge. Keep the failed case open. No recovery code sends a payment or a refund.
+
+Two fresh SQLite restores use different paths and an independently opened claim registry outside the copied database. The second checks the remote statements again and stops before new postings. Claim payment, refund and operation keys together before publishing the first candidate. An interrupted reservation or unpublished staging file needs operator review. Never promote a staging file automatically. An existing reservation is not proof of delivery.
+
+The sample keeps the registry and backups on the same test mount. It exercises application backup restore, not loss of the whole volume. Production must protect the registry, expected digest and trusted charge mapping outside the restore boundary and verify the actual merchant identity. This narrow path rejects multiple refunds per charge, unexpected data and quarantined files. Use the separate two-person procedure above for an inconsistent overpaid ledger.
