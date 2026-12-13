@@ -37,11 +37,11 @@ async function main(){
   process.umask(0o077);
   if(seed && !existsSync(root)){mkdirSync(root,{mode:0o700});chownSync(root,65534,65534);}
   process.setgroups([]);process.setgid(65534);process.setuid(65534);
-  const wrap=Buffer.from(process.env.VC_QA_WRAP??"","hex");
+  const wrap=Buffer.from(process.env.VC_PARTIAL_WRAP??"","hex");
   assert.equal(wrap.length,32);
   const url=process.env.VC_REGISTRY_URL;
   assert.ok(url && new URL(url).hostname.endsWith(".railway.internal"));
-  delete process.env.VC_REGISTRY_URL;delete process.env.VC_QA_WRAP;
+  delete process.env.VC_REGISTRY_URL;delete process.env.VC_PARTIAL_WRAP;
   const db=new pg.Client({connectionString:url,connectionTimeoutMillis:12000,statement_timeout:15000});
   await db.connect();
   let watch;
