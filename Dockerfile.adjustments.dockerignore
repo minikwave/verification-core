@@ -1,0 +1,6 @@
+*
+!conformance/order-adjustment-v1/scenarios.json
+!examples/woocommerce-adjustments/gateway.php
+!examples/woocommerce-adjustments/fetch.py
+!examples/woocommerce-adjustments/client.py
+!examples/woocommerce-adjustments/batch.py
