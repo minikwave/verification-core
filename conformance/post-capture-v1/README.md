@@ -95,7 +95,7 @@ Replace the adapter following `--` with a trusted local executable. The command 
 From a trusted checkout or installed archive, use the standard library to check two reports from the same fixture revision. Pass receipt-only first.
 
 ```sh
-python3 -B conformance/post-capture-v1/review_pair.py strict.json supplemental.json
+python3 -I -B conformance/post-capture-v1/review_pair.py strict.json supplemental.json
 ```
 
 Exit 0 means both complete reports declare all cases passing. Exit 1 gives the failing policy, profile, case ID and category in JSON. Exit 2 rejects missing, malformed, reordered or incompatible inputs without a partial success report. The command does not load the contributor's adapter. It validates report consistency against the local runner and fixture digests. A report alone cannot establish who produced it or whether the adapter ran. Independently rerun trusted code before relying on the results.
