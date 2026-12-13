@@ -25,6 +25,7 @@ package/examples/reconcile.mjs
 package/examples/review-host.mjs
 package/examples/stripe-recovery.mjs
 package/examples/stripe-refunds/PARTIALS.md
+package/examples/stripe-refunds/README.md
 package/examples/stripe-refunds/journal.mjs
 package/examples/stripe-refunds/partial-project.mjs
 package/examples/stripe-refunds/partial-registry.mjs
