@@ -7,7 +7,6 @@ npm run build
 npm run lint
 npm test
 node examples/stripe-refunds/offline.mjs
-node examples/stripe-refunds/partial-test.mjs
 node examples/stripe-refunds/scan-check.mjs
 node examples/stripe-refunds/compare-drill.mjs --fixture
 
@@ -17,6 +16,8 @@ archive=$(npm pack --ignore-scripts --silent --pack-destination "$consumer")
 npm install --prefix "$consumer" --offline --ignore-scripts --no-audit --no-fund "$consumer/$archive"
 package="$consumer/node_modules/@minikwave/verification-core"
 # Test declarations from the archive in an isolated ESM project.
+node "$package/examples/stripe-refunds/partial-test.mjs"
+echo "INSTALLED_PARTIAL_PASS"
 cp test/consumer.mts "$consumer/"
 (
   cd "$consumer"

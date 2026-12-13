@@ -8,6 +8,14 @@ function check(ok){ if(!ok) throw Error("Reconciliation held"); }
 
 export async function projectPartials({watch,order,inputs,history,registry,merchant}){
   check(typeof merchant==="string" && !!merchant.trim() && inputs.length>0);
+  check(new Set(inputs.map(i=>i.receipt?.evidenceId)).size===inputs.length);
+  check(new Set(inputs.map(i=>i.adjustmentId)).size===inputs.length);
+  for(const input of inputs){
+    const r=input.receipt;
+    check(input.action==="refund" && r?.action==="refund" && r.orderId===order.orderId &&
+      r.transactionId===order.transactionId && r.currency===order.currency && r.amountMinor===input.amountMinor &&
+      r.adjustmentId===input.adjustmentId && [input.adjustmentId,r.evidenceId,input.operationId].every(v=>typeof v==="string"&&v.trim()));
+  }
   const ids=reconcile(order,inputs.map(input=>({input})),history);
   check(ids && history.refunds.every(r=>!r.failure_reason && !r.failure_balance_transaction));
   const prior=watch.jobs();

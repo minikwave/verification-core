@@ -23,6 +23,11 @@ export function postgresRegistry(db,run) {
       return (await db.query("INSERT INTO vc_partial_qa.dispatch VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING op",
         [operation,run,index])).rowCount===1;
     },
+    // A rollback check never replaces a missing reservation.
+    async reserved(operation,index) {
+      return (await db.query("SELECT 1 FROM vc_partial_qa.dispatch WHERE op=$1 AND run=$2 AND ordinal=$3",
+        [operation,run,index])).rowCount===1;
+    },
     async record(rows) {
       await db.query("BEGIN");
       try{
