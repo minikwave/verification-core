@@ -1,0 +1,8 @@
+{
+  "name": "verification-core-railway-template",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "railway": "3.22.0"
+  }
+}
