@@ -1,0 +1,376 @@
+[
+  {
+    "policy": "receipt-only",
+    "label": "amount omitted",
+    "payment": {
+      "status": "REVIEW",
+      "reasons": [
+        "receiptAmount"
+      ]
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "unclaimed",
+    "state": "CHECK_PAYMENT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-only",
+    "label": "no delivery",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "REVIEW",
+      "reasons": [
+        "http",
+        "request",
+        "content"
+      ]
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "first-use",
+    "state": "RECOVER_DELIVERY",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-only",
+    "label": "proof pending",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "REVIEW",
+      "reasons": [
+        "batch",
+        "anchorNetwork",
+        "anchorTx",
+        "includedReceipt",
+        "inclusion"
+      ]
+    },
+    "use": "first-use",
+    "state": "CHECK_SETTLEMENT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-only",
+    "label": "disputed",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "BLOCK",
+      "reasons": [
+        "noDispute"
+      ]
+    },
+    "use": "first-use",
+    "state": "CHECK_SETTLEMENT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-only",
+    "label": "all matched",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "first-use",
+    "state": "MATCHED",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-only",
+    "label": "delivery lost",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "REVIEW",
+      "reasons": [
+        "http",
+        "request",
+        "content"
+      ]
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "first-use",
+    "state": "RECOVER_DELIVERY",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-only",
+    "label": "recovered",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "retry",
+    "state": "REUSE_RESULT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-only",
+    "label": "reused",
+    "payment": {
+      "status": "BLOCK",
+      "reasons": [
+        "duplicateEvidence"
+      ]
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "rejected",
+    "state": "CHECK_PAYMENT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "amount omitted",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "first-use",
+    "state": "MATCHED",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "no delivery",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "REVIEW",
+      "reasons": [
+        "http",
+        "request",
+        "content"
+      ]
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "first-use",
+    "state": "RECOVER_DELIVERY",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "proof pending",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "REVIEW",
+      "reasons": [
+        "batch",
+        "anchorNetwork",
+        "anchorTx",
+        "includedReceipt",
+        "inclusion"
+      ]
+    },
+    "use": "first-use",
+    "state": "CHECK_SETTLEMENT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "disputed",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "BLOCK",
+      "reasons": [
+        "noDispute"
+      ]
+    },
+    "use": "first-use",
+    "state": "CHECK_SETTLEMENT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "all matched",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "first-use",
+    "state": "MATCHED",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "delivery lost",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "REVIEW",
+      "reasons": [
+        "http",
+        "request",
+        "content"
+      ]
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "first-use",
+    "state": "RECOVER_DELIVERY",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "recovered",
+    "payment": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "retry",
+    "state": "REUSE_RESULT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  },
+  {
+    "policy": "receipt-or-payment",
+    "label": "reused",
+    "payment": {
+      "status": "BLOCK",
+      "reasons": [
+        "duplicateEvidence"
+      ]
+    },
+    "delivery": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "settlement": {
+      "status": "PASS",
+      "reasons": []
+    },
+    "use": "rejected",
+    "state": "CHECK_PAYMENT",
+    "canCharge": false,
+    "canRefund": false,
+    "canReleaseEscrow": false
+  }
+]

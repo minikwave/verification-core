@@ -1,0 +1,14 @@
+{
+  "name": "work-receipt-review-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test review.cases.mjs signed.cases.mjs walkthrough.cases.mjs",
+    "demo": "node demo.mjs"
+  },
+  "dependencies": {
+    "@x402/core": "2.34.0",
+    "@minikwave/verification-core": "https://github.com/minikwave/verification-core/releases/download/v0.1.0/minikwave-verification-core-0.1.0.tgz"
+  }
+}
