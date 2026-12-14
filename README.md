@@ -330,6 +330,8 @@ Run `node --test test/sqlite.test.js test/recovery.test.js test/reconciliation.t
 
 ### Refunds after a lost response or worker crash
 
+[Review a restored payment and result](examples/provider-recovery/README.md) with 24 portable cases under both policies. This opt-in profile checks provider and merchant identity, conflicting amounts and a separately trusted checkpoint. It never authorizes a new debit.
+
 [Audit a refund snapshot offline](examples/refund-readback/README.md) under both policies. Bind refunds to a provider and transaction, reconcile the charge total, and replay approvals without sending requests.
 
 [Rebuild multiple partial refunds](examples/stripe-refunds/PARTIALS.md) using an external PostgreSQL registry. Run the offline SQLite rollback fixture from the installed package with `node node_modules/@minikwave/verification-core/examples/stripe-refunds/partial-test.mjs`. The Stripe sandbox driver is repository-only.
