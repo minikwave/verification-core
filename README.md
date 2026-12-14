@@ -21,6 +21,8 @@ node walkthrough.mjs
 
 This isolated example runs 87 tests against the published package and the x402 SDK. It uses synthetic records, temporary Ed25519 keys and no wallet. [Compare a missing amount under both policies](examples/work-receipt-review/results.json). An anchor in the simulated settlement record cannot establish that a merchant received funds.
 
+[Verify a delivered file locally](examples/delivered-file/README.md) against the order and an independent quality decision. The streaming check works on PDFs, videos and reports. No wallet or account is required.
+
 ## Install the tagged release
 
 Download `minikwave-verification-core-0.1.0.tgz` and `SHA256SUMS.txt` from [v0.1.0](https://github.com/minikwave/verification-core/releases/tag/v0.1.0). Check the archive digest against the release before installing.
