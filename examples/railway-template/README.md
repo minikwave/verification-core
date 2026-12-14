@@ -2,6 +2,10 @@
 
 This [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as-code/reference) template defines one service. Each deployment runs 52 synthetic cases under two policies, prints a receipt for comparison and exits. No payment key, model API, database, volume or public endpoint is needed. A passing run demonstrates reproducibility for these fixtures only.
 
+## Preview in the Railway dashboard
+
+Open the [shared template](https://railway.com/deploy/uv7FbL) to inspect the service before spending resources. Check the GitHub source and use a dedicated project with no shared secrets. Record the deployed commit and follow the [comparison guide](../../docs/railway.md#compare-from-a-second-machine) after the build. The CLI workflow below is an alternative for teams that want to inspect a configuration plan first.
+
 ## Preview in an isolated environment
 
 Use Node 22.14+ or 24, a signed-in Railway CLI with `config plan` support (tested on 5.81.0), and access to the GitHub source. Choose an **empty, dedicated environment** with no shared credentials. Check your plan first. Builds can incur costs. Set `PROJECT` and `ENVIRONMENT` to its IDs in your shell.

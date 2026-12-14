@@ -27,7 +27,7 @@ This isolated example runs 87 tests against the published package and the x402 S
 
 [Compare two independently exported files](examples/partner-orders/README.md) in a release test. This optional adapter runs against the pinned v0.1.0 package, reports row numbers and reason codes, and never authorizes payments. A normalized read and an expected order must come from different trust boundaries.
 
-[Reproduce both policies on Railway](docs/railway.md) in a private one-off service and compare the synthetic result with your own checkout.
+[Reproduce both policies on Railway](docs/railway.md) in a private one-off service and compare the synthetic result with your own checkout. [Preview the Railway template](https://railway.com/deploy/uv7FbL) before deploying. Railway usage may incur charges.
 
 ## Install the tagged release
 
