@@ -3,6 +3,7 @@
 FROM node:22.14.0-bookworm AS node22
 WORKDIR /legacy
 COPY . .
+RUN npm ci --prefix examples/partner-orders --ignore-scripts --no-audit --no-fund && npm test --prefix examples/partner-orders
 RUN node --test && node examples/stripe-refunds/scan-check.mjs && node examples/stripe-refunds/quarantine-drill.mjs \
  && mkdir -p /consumer && archive="$(npm pack --ignore-scripts --silent --pack-destination /consumer)" \
  && npm install --prefix /consumer --ignore-scripts --offline --no-audit --no-fund "/consumer/$archive" \
