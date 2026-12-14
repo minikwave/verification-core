@@ -49,6 +49,8 @@ RUN python -I -B test/exchange_audit.py round /answers.jsonl second /go.jsonl &&
 FROM node:24-bookworm AS checks
 WORKDIR /check
 RUN command -v python3 || (apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*)
+COPY examples/work-receipt-review/package*.json ./examples/work-receipt-review/
+RUN npm ci --prefix examples/work-receipt-review --ignore-scripts --no-audit --no-fund
 COPY examples/identity/package*.json ./examples/identity/
 RUN npm ci --prefix examples/identity --ignore-scripts --no-audit --no-fund
 RUN npm install -g typescript@5.9.3 --ignore-scripts --no-audit --no-fund

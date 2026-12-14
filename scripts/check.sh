@@ -6,6 +6,8 @@ node --version
 npm run build
 npm run lint
 npm test
+npm test --prefix examples/work-receipt-review
+echo "SIGNED_WORK_PASS x402 2.34.0, JWS, 11 scenarios x 2 policies"
 node examples/stripe-refunds/offline.mjs
 node examples/stripe-refunds/scan-check.mjs
 node examples/stripe-refunds/compare-drill.mjs --fixture

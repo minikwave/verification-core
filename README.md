@@ -1,12 +1,25 @@
 # Verification Core
 
-**Don't confuse tool invocation with a verified outcome.**
+**Check what an agent received before it moves on.**
 
 A small, dependency-free, deterministic JavaScript library with TypeScript declarations for checking agent tool results before allowing the next action. Adapted from the verification concepts used in Blockwave Labs' SoftAgent TypeScript project. This is a new independent, early-stage implementation, not a copy of the full internal runtime.
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
 
 [Try the x402receipts integration](examples/x402-receipts/README.md) with synthetic HTTP requests and two recorded SDK versions. The example covers missing prices, conflicting evidence and repeated delivery without a wallet.
+
+## Did the buyer receive the paid report?
+
+A provider signed a receipt, but the response disappeared. Should the agent pay again? The [signed x402 walkthrough](examples/work-receipt-review/README.md) checks the transfer, the work and the later settlement independently. Reuse the original payment for a recovered result. Stop if another request claims it.
+
+```sh
+cd examples/work-receipt-review
+npm ci --prefix . --ignore-scripts --no-audit --no-fund
+npm test
+node walkthrough.mjs
+```
+
+This isolated example runs 87 tests against the published package and the x402 SDK. It uses synthetic records, temporary Ed25519 keys and no wallet. [Compare a missing amount under both policies](examples/work-receipt-review/results.json). An anchor in the simulated settlement record cannot establish that a merchant received funds.
 
 ## Install the tagged release
 
