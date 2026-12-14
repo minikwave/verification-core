@@ -15,7 +15,11 @@ test("single-line receipt covers the full deterministic replay and declares its 
   assert.equal(item.synthetic, true);
   assert.equal(item.canExecute, false);
   assert.equal(item.externalAdoption, false);
-  for (const eol of ["", "\n", "\r\n"]) assert.equal(check(sha, line + eol), true);
+  for (const eol of ["", "\n", "\r\n"]) {
+    assert.equal(check(sha, line + eol), true);
+    assert.equal(check(sha, "REPLAY_JSON " + line + eol), true);
+  }
+  assert.equal(check(sha, "REPLAY_JSON REPLAY_JSON " + line), false);
 });
 
 test("local builds, short revisions and unintended claims cannot pass comparison", () => {

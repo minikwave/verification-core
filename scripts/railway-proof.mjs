@@ -28,14 +28,16 @@ export function check(expected, line) {
   requireRevision(expected);
   // Compare the exact compact encoding. Duplicate keys and extra records are ambiguous.
   const expectedLine = summary(expected);
-  return line === expectedLine || line === expectedLine + "\n" || line === expectedLine + "\r\n";
+  // A prefix keeps Railway from splitting the JSON into structured fields.
+  const raw = line.startsWith("REPLAY_JSON ") ? line.slice("REPLAY_JSON ".length) : line;
+  return raw === expectedLine || raw === expectedLine + "\n" || raw === expectedLine + "\r\n";
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
     const [mode, revision, file, ...rest] = process.argv.slice(2);
     if (mode === "emit" && file === undefined) {
-      console.log(summary(revision));
+      console.log("REPLAY_JSON " + summary(revision));
     } else if (mode === "check" && file && !rest.length) {
       const info = statSync(file);
       if (!info.isFile() || info.size > 1024 || !check(revision, readFileSync(file, "utf8")))
