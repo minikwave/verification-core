@@ -23,6 +23,10 @@ This isolated example runs 87 tests against the published package and the x402 S
 
 [Verify a delivered file locally](examples/delivered-file/README.md) against the order and an independent quality decision. The streaming check works on PDFs, videos and reports. No wallet or account is required.
 
+## Check your own order export offline
+
+[Compare two independently exported files](examples/partner-orders/README.md) in a release test. This optional adapter runs against the pinned v0.1.0 package, reports row numbers and reason codes, and never authorizes payments. A normalized read and an expected order must come from different trust boundaries.
+
 ## Install the tagged release
 
 Download `minikwave-verification-core-0.1.0.tgz` and `SHA256SUMS.txt` from [v0.1.0](https://github.com/minikwave/verification-core/releases/tag/v0.1.0). Check the archive digest against the release before installing.

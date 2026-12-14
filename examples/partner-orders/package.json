@@ -1,0 +1,12 @@
+{
+  "name": "partner-order-replay",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@minikwave/verification-core": "https://github.com/minikwave/verification-core/releases/download/v0.1.0/minikwave-verification-core-0.1.0.tgz"
+  },
+  "scripts": {
+    "test": "node --test cases.mjs && node smoke.mjs",
+    "review": "node check.mjs"
+  }
+}
