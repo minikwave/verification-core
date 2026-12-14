@@ -2,6 +2,8 @@
 
 A maintainer can run this check in their own Railway project and compare the result with a trusted checkout. All inputs are synthetic. No checkout credentials, wallet, payment API, model key, public domain, database or volume is required by the test code. A build can consume Railway resources. Use a disposable service and check your plan first.
 
+To preview a dedicated service from the CLI, use the [Railway IaC template](../examples/railway-template/README.md). It follows the selected GitHub branch. For a specific reviewed commit, follow the steps below.
+
 ## Run from a reviewed revision
 
 1. Review the public source and pin a full Git commit. Deploy the repository root as a one-off Railway service from that reviewed revision or a fork. Select the committed [railway.json](../railway.json) and [Dockerfile.railway](../Dockerfile.railway). Leave the start command unset, restart policy at NEVER and public networking off. Do not attach production variables. A clone of a fork can be checked using the same steps.
