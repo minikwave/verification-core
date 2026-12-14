@@ -13,6 +13,7 @@ export const inputs = Object.freeze([
   "src/adjustments.js",
   "examples/replay.mjs",
   "scripts/railway-proof.mjs",
+  "scripts/check-case.mjs",
   "test/railway-proof.test.mjs",
   "conformance/post-capture-v1/cases.json",
   "conformance/post-capture-v1/binding-cases.json",

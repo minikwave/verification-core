@@ -23,7 +23,7 @@ node --test test/railway-proof.test.mjs
 node examples/replay.mjs
 ```
 
-For a direct run from source, use the last two commands in the checkout. The portable folder holds 12 explicit files plus checksums. It needs Node only. Run the commands directly, without npm lifecycle scripts. It omits the SQLite handlers and external integrations. Compare the checksums with a separately trusted checkout or digest before running code. A checksum delivered in the same folder cannot authenticate its origin. Reuse the comparison command below with the exact deployment commit. The portable replay exercises the same implementation, so it cannot establish independent adoption.
+For a direct run from source, use the last two commands in the checkout. The portable folder holds 13 explicit files plus checksums. It needs Node only. Run the commands directly, without npm lifecycle scripts. It omits the SQLite handlers and external integrations. Compare the checksums with a separately trusted checkout or digest before running code. A checksum delivered in the same folder cannot authenticate its origin. Reuse the comparison command below with the exact deployment commit. The portable replay exercises the same implementation, so it cannot establish independent adoption.
 
 ## Start with the shared template
 

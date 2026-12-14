@@ -31,6 +31,8 @@ This isolated example runs 87 tests against the published package and the x402 S
 
 [Run all 104 checks offline](docs/railway.md#carry-the-replay-to-another-machine) with a portable folder, or use the small root Dockerfile for a one-off replay. No account or running server is needed for the offline check.
 
+[Check one downloaded Receipt Lab case](docs/case-file.md) against both policies, including every retry.
+
 ## Install the tagged release
 
 Download `minikwave-verification-core-0.1.0.tgz` and `SHA256SUMS.txt` from [v0.1.0](https://github.com/minikwave/verification-core/releases/tag/v0.1.0). Check the archive digest against the release before installing.
