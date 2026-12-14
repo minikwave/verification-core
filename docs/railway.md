@@ -6,7 +6,7 @@ A maintainer can run this check in their own Railway project and compare the res
 
 1. Review the public source and pin a full Git commit. Deploy the repository root as a one-off Railway service from that reviewed revision or a fork. Select the committed [railway.json](../railway.json) and [Dockerfile.railway](../Dockerfile.railway). Leave the start command unset, restart policy at NEVER and public networking off. Do not attach production variables. A clone of a fork can be checked using the same steps.
 2. Confirm the deployment source SHA in the operator's Railway dashboard. Check that the build succeeded. The build installs the packed library, checks each policy against 52 cases and compares independent implementations. Look for both REPORT PASS lines and GO REPORT PASS in a fresh build. Cached build steps may omit log lines.
-3. Wait for the container to exit successfully. Its output should show `verification-core PASS` with the same full SHA, then one compact JSON line. Copy just that JSON line to a UTF-8 file outside the checkout, without timestamps, extra fields or log prefixes. A local build without Git metadata prints a local label. The comparison deliberately rejects that label.
+3. Wait for the container to exit successfully. Its output should show `verification-core PASS` with the same full SHA, then a line starting with `REPLAY_JSON `. The prefix keeps JSON visible in Railway logs. Copy that entire line to a UTF-8 file outside the checkout, without timestamps or extra fields. The checker also accepts the compact JSON alone. A local build without Git metadata prints a local label. The comparison deliberately rejects that label.
 
 ## Compare from a second machine
 
