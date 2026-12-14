@@ -1,0 +1,281 @@
+{
+  "fixture": {
+    "order": {
+      "provider": "test-a",
+      "account": "shop",
+      "orderId": "r1",
+      "transactionId": "txn",
+      "currency": "USD",
+      "amountMinor": "50",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "receipt": {
+      "provider": "test-a",
+      "account": "shop",
+      "orderId": "r1",
+      "transactionId": "txn",
+      "currency": "USD",
+      "amountMinor": "50"
+    },
+    "payment": {
+      "provider": "test-a",
+      "account": "shop",
+      "orderId": "r1",
+      "transactionId": "txn",
+      "currency": "USD",
+      "amountMinor": "50",
+      "state": "captured",
+      "refundedMinor": "0",
+      "disputed": false
+    },
+    "snapshot": {
+      "orderId": "r1",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "checkpoint": "v8"
+    },
+    "checkpoint": "v8"
+  },
+  "cases": [
+    {
+      "id": "verified",
+      "patch": {},
+      "expected": {
+        "receipt-only": "PASS",
+        "receipt-or-payment": "PASS"
+      }
+    },
+    {
+      "id": "missing-receipt",
+      "patch": {
+        "receipt": null
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "REVIEW"
+      }
+    },
+    {
+      "id": "missing-payment",
+      "patch": {
+        "payment": null
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "REVIEW"
+      }
+    },
+    {
+      "id": "amount-fallback",
+      "patch": {
+        "receipt.amountMinor": null
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "PASS"
+      }
+    },
+    {
+      "id": "no-amount",
+      "patch": {
+        "receipt.amountMinor": null,
+        "payment.amountMinor": null
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "REVIEW"
+      }
+    },
+    {
+      "id": "receipt-alias",
+      "patch": {
+        "receipt.amountMinor": null,
+        "receipt.capturedAmountMinor": "50"
+      },
+      "expected": {
+        "receipt-only": "PASS",
+        "receipt-or-payment": "PASS"
+      }
+    },
+    {
+      "id": "conflicting-alias",
+      "patch": {
+        "receipt.capturedAmountMinor": "51"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "conflicting-payment",
+      "patch": {
+        "payment.amountMinor": "51"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "foreign-provider",
+      "patch": {
+        "payment.provider": "test-b"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "foreign-account",
+      "patch": {
+        "receipt.account": "other"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "other-order",
+      "patch": {
+        "receipt.orderId": "r2"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "transaction-switch",
+      "patch": {
+        "payment.transactionId": "txn2"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "different-currency",
+      "patch": {
+        "receipt.currency": "EUR"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "partial-refund",
+      "patch": {
+        "payment.refundedMinor": "20"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "dispute",
+      "patch": {
+        "payment.disputed": true
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "late-failure",
+      "patch": {
+        "payment.state": "failed"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "unknown-status",
+      "patch": {
+        "payment.state": "unknown"
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "REVIEW"
+      }
+    },
+    {
+      "id": "index-lag",
+      "patch": {
+        "payment.state": "not_found"
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "REVIEW"
+      }
+    },
+    {
+      "id": "missing-anchor",
+      "patch": {
+        "checkpoint": null
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "REVIEW"
+      }
+    },
+    {
+      "id": "stale-backup",
+      "patch": {
+        "snapshot.checkpoint": "v7"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "missing-result",
+      "patch": {
+        "snapshot": null
+      },
+      "expected": {
+        "receipt-only": "REVIEW",
+        "receipt-or-payment": "REVIEW"
+      }
+    },
+    {
+      "id": "wrong-hash",
+      "patch": {
+        "snapshot.sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "wrong-output",
+      "patch": {
+        "snapshot.orderId": "r2"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    },
+    {
+      "id": "unresolved-conflict",
+      "patch": {
+        "payment.state": "pending",
+        "receipt.transactionId": "foreign"
+      },
+      "expected": {
+        "receipt-only": "BLOCK",
+        "receipt-or-payment": "BLOCK"
+      }
+    }
+  ]
+}
