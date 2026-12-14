@@ -1,0 +1,13 @@
+**
+!package.json
+!LICENSE
+!src/index.js
+!src/capture-use.js
+!src/adjustments.js
+!examples/replay.mjs
+!scripts/railway-proof.mjs
+!test/railway-proof.test.mjs
+!conformance/post-capture-v1/cases.json
+!conformance/post-capture-v1/binding-cases.json
+!conformance/post-capture-v1/reuse-cases.json
+!conformance/post-capture-v1/policy-overrides.json
