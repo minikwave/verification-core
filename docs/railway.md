@@ -2,6 +2,10 @@
 
 A maintainer can run this check in their own Railway project and compare the result with a trusted checkout. All inputs are synthetic. No checkout credentials, wallet, payment API, model key, public domain, database or volume is required by the test code. A build can consume Railway resources. Use a disposable service and check your plan first.
 
+## Start with the shared template
+
+Open the [verification-core template](https://railway.com/deploy/uv7FbL) and inspect the service before starting a deployment. This is a direct share link. It does not imply marketplace verification. Select a dedicated project without shared secrets. Check for one service sourced from `minikwave/verification-core` on `main`, no variable inputs, no volumes and no public network exposure. The repository's [railway.json](../railway.json) selects the Dockerfile and disables restarts. There is no web endpoint to visit. Read the build and deployment logs, then compare the result below. Record the deployed commit because `main` can change.
+
 To preview a dedicated service from the CLI, use the [Railway IaC template](../examples/railway-template/README.md). It follows the selected GitHub branch. For a specific reviewed commit, follow the steps below.
 
 ## Run from a reviewed revision
