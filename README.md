@@ -8,6 +8,8 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Try the x402receipts integration](examples/x402-receipts/README.md) with synthetic HTTP requests and two recorded SDK versions. The example covers missing prices, conflicting evidence and repeated delivery without a wallet.
 
+[Compare missing observations with Agent Payment Evidence Lab](examples/evidence-lab/README.md). Run its analyzer on a pinned example, remove only the HTTP capture or only the payment verification, and see which checks require review.
+
 ## Did the buyer receive the paid report?
 
 A provider signed a receipt, but the response disappeared. Should the agent pay again? The [signed x402 walkthrough](examples/work-receipt-review/README.md) checks the transfer, the work and the later settlement independently. Reuse the original payment for a recovered result. Stop if another request claims it.
