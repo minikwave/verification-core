@@ -12,6 +12,7 @@ python3 -I -B exchange/adapter.py check adapter.json
 python3 -I -B exchange/adapter.py issue adapter.json round
 python3 -I -B exchange/bridge.py round/send/requests.jsonl answers.jsonl -- ./my-verifier
 python3 -I -B exchange/adapter.py score adapter.json round answers.jsonl result
+python3 -I -B exchange/adapter.py audit adapter.json round answers.jsonl result
 ```
 
 Replace the executable with your own command. For a synthetic wiring test only, use `node examples/post-capture.mjs`. Keep money as decimal integer strings. Select the policy from `VERIFICATION_CORE_CAPTURE_POLICY` in bridge mode. Start a fresh ledger per request, retain it for all attempts within that request, and return ordered reasons even when the final action is blocked.
@@ -29,6 +30,12 @@ Run `python3 -I -B test/adapter_profile.py node examples/post-capture.mjs` and `
 ## 한국어 요약
 
 프로필을 만들고 검사한 뒤 회차를 발급합니다. 외부 팀은 `send` 폴더만 받아 자체 도구로 처리합니다. 운영 자료와 실행 파일은 회신하지 않습니다. 응답이 맞아도 실행자 신원·실거래·외부 채택은 확인되지 않습니다. 도구 버전이나 지원하는 규격이 바뀌면 새 회차로 대조하세요.
+
+## Recheck an archived run
+
+Keep the original profile, issued round, exact response bytes and complete result folder. Run the audit command above from a trusted checkout. It does not run the adapter or update any record. It checks all 104 decisions, the policy summaries and the exact generated adapter receipt, including its revision, suite and non-execution flags. Exit 0 means the evidence matches and every case passed. Exit 1 means a consistent record of one or more mismatches. Exit 2 signals incomplete, incompatible or altered evidence. A clean result is reproducibility evidence only. Someone with write access to every file could regenerate a new set. Preserve the round and adapter digest independently if you need provenance.
+
+원본 프로필·회차·응답·결과 폴더를 보관하고 같은 위치에서 audit을 실행하세요. 0은 전체 일치, 1은 실제 불일치가 기록과 일치, 2는 근거 누락 또는 검증 실패입니다. 실행자의 신원이나 외부 채택을 증명하지 않습니다.
 
 ## Windows checkouts
 

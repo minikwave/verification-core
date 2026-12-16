@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import exchange as x
+from audit import audit
 
 # Digest of the canonical reviewer's 104 request bytes using a fixed probe nonce.
 # Production issues always use random nonces. A checker change needs a profile review.
@@ -57,29 +58,44 @@ def run(args):
         (args.round / "adapter.sha256").write_text(identity, encoding="ascii")
         return 0
     x.require(x.read(args.round / "adapter.sha256") == identity.encode("ascii"))
-    status = x.score(args.round, args.responses, args.results)
+    if args.action == "audit":
+        # Derive the verdict from the raw exchange and policy fixtures. Never
+        # trust the claimed match flag or run the participant's command.
+        recomputed, _ = audit(args.round, args.responses, args.results)
+        status = 0 if recomputed["passed"] else 1
+    else:
+        status = x.score(args.round, args.responses, args.results)
     score = x.parse(x.read(args.results / "exchange.json"))
     record = dict(schema="verification-core/adapter-result-v1", adapterSha256=identity,
                   name=profile["name"], revision=profile["revision"], protocol=CONTRACT["protocol"],
                   suiteSha256=SUITE, matched=status == 0, synthetic=True,
                   canExecute=False, externalAdoption=False, exchange=score)
+    evidence = x.encoded(record)+b"\n"
+    if args.action == "audit":
+        x.require(score["requests_sha256"] == recomputed["requests_sha256"] and
+                  score["responses_sha256"] == recomputed["responses_sha256"])
+        x.require(x.read(args.results / "adapter.json") == evidence)
+        print("ADAPTER_MATCH" if not status else "ADAPTER_MISMATCH", identity)
+        for row in recomputed["scores"]:
+            print(row["policy"], str(row["passed"]) + "/" + str(row["total"]))
+        return status
     with (args.results / "adapter.json").open("xb") as out:
-        out.write(x.encoded(record)+b"\n")
+        out.write(evidence)
     return status
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="action")
-    for action in ("init", "check", "issue", "score"):
+    for action in ("init", "check", "issue", "score", "audit"):
         cmd = commands.add_parser(action)
         cmd.add_argument("profile", type=Path)
         if action == "init":
             cmd.add_argument("name")
             cmd.add_argument("revision")
-        if action in ("issue", "score"):
+        if action in ("issue", "score", "audit"):
             cmd.add_argument("round", type=Path)
-        if action == "score":
+        if action in ("score", "audit"):
             cmd.add_argument("responses", type=Path)
             cmd.add_argument("results", type=Path)
     args = parser.parse_args()
