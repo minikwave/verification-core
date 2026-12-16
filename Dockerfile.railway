@@ -65,7 +65,8 @@ COPY --from=audited /exchange-passed /exchange-passed
 COPY --from=gofixture /vc-go /opt/vc-go
 ARG RAILWAY_GIT_COMMIT_SHA
 RUN sh scripts/check.sh /opt/vc-go && printf 'verification-core PASS %s\n' "${RAILWAY_GIT_COMMIT_SHA:-local}" > /passed \
- && node scripts/railway-proof.mjs emit "${RAILWAY_GIT_COMMIT_SHA:-local}" >> /passed
+ && node scripts/railway-proof.mjs emit "${RAILWAY_GIT_COMMIT_SHA:-local}" >> /passed \
+ && node scripts/railway-proof.mjs matrix >> /passed
 
 FROM busybox:1.37
 COPY --from=checks /passed /passed

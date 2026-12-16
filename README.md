@@ -400,3 +400,7 @@ To reproduce the Railway build with Docker, run `docker build --no-cache --progr
 `npm run build` performs a JavaScript syntax check; `npm test` runs Node's built-in test runner. TypeScript declarations are provided for consumers. Contributions welcome. Maintainer: Minik Kim / Blockwave Labs.
 
 MIT license.
+
+## Inspect an adapter run in the browser
+
+[Export an audited matrix](exchange/ADAPTER.md#open-the-104-decisions-in-receipt-lab) or run `node scripts/railway-proof.mjs matrix reference.json` from a trusted checkout. [Receipt Lab](https://receipt-lab-production.up.railway.app/compare.html) replays both policies and identifies which attempt differs. All 52 cases use synthetic inputs. The Railway template prints the reference data digest as MATRIX_SHA256.
