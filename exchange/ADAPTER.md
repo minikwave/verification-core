@@ -1,0 +1,31 @@
+# External adapter contract
+
+An adapter implements [the existing wire contract](CONTRACT.md). A package version identifies a distribution. A profile version identifies the descriptor format. The protocol identifies the rules, policy vocabulary and attempt ordering. All three are independent.
+
+## First integration
+
+Run the following commands from a reviewed checkout with Python 3.8+ in an isolated directory. Choose a new name for each output. The reviewer issues requests and scores responses. The participant needs only the three files in `round/send`. It may run its own JSONL program directly. The optional bridge launches a trusted local command with the inherited environment and expects one JSON result per invocation.
+
+```sh
+python3 -I -B exchange/adapter.py init adapter.json my-tool 1.0.0
+python3 -I -B exchange/adapter.py check adapter.json
+python3 -I -B exchange/adapter.py issue adapter.json round
+python3 -I -B exchange/bridge.py round/send/requests.jsonl answers.jsonl -- ./my-verifier
+python3 -I -B exchange/adapter.py score adapter.json round answers.jsonl result
+```
+
+Replace the executable with your own command. For a synthetic wiring test only, use `node examples/post-capture.mjs`. Keep money as decimal integer strings. Select the policy from `VERIFICATION_CORE_CAPTURE_POLICY` in bridge mode. Start a fresh ledger per request, retain it for all attempts within that request, and return ordered reasons even when the final action is blocked.
+
+## Compatibility and upgrade rules
+
+- The descriptor has exactly four fields. Name and revision are non-secret ASCII identifiers. The reviewer stores its canonical SHA-256 alongside the private nonce. A changed revision requires a fresh round. The descriptor cannot select an executable.
+- The v1 reviewer requires a complete post-capture/v1 declaration, both policies in published order, JSONL, per-request state and the current suite fingerprint. It tolerates extra protocol offers in the same descriptor format. Duplicate versions, incompatible settings and v2-only declarations stop before any round is created.
+- SHA-256 of the fixed all-zero probe binds the fixture revision, checker, wire contract, policies and input bytes. Actual rounds always have fresh nonces. Review any pin change. Keep v1 immutable and add a new protocol when observable behavior changes.
+- v0.1.0 and v0.2.0 publish the same 52 × 2 replay bytes. The single-file command first appeared in 0.2.0. The adapter script belongs to this source checkout. This test makes no compatibility promise for unrelated APIs, databases or authorization.
+- Exit 0 on score means all decisions matched. Exit 1 produces mismatch reports. Exit 2 indicates an invalid exchange. Read `result/adapter.json` only after successful scoring. It binds the declaration, round request hash, response hash and paired reports. Recompute with the original files. Neither this file nor the declared name authenticates a participant.
+
+Run `python3 -I -B test/adapter_profile.py node examples/post-capture.mjs` and `node --test test/release-contract.test.mjs` before contributing. The Railway suite runs the same handshake against an independently built Go command. Use synthetic inputs only.
+
+## 한국어 요약
+
+프로필을 만들고 검사한 뒤 회차를 발급합니다. 외부 팀은 `send` 폴더만 받아 자체 도구로 처리합니다. 운영 자료와 실행 파일은 회신하지 않습니다. 응답이 맞아도 실행자 신원·실거래·외부 채택은 확인되지 않습니다. 도구 버전이나 지원하는 규격이 바뀌면 새 회차로 대조하세요.

@@ -69,6 +69,7 @@ cp -R "$package/conformance/order-adjustment-v1" "$consumer/conformance/"
 kit="$consumer/conformance/post-capture-v1"
 python3 test/conformance_report.py
 python3 -B test/python_admission.py
+python3 -I -B test/adapter_profile.py "$@"
 for policy in receipt-or-payment receipt-only; do
   python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/installed-$policy.json" -- node "$package/examples/post-capture.mjs"
   python3 "$kit/check.py" --suite all --policy "$policy" --report "$consumer/reference-$policy.json" -- node "$kit/reference-cli.mjs"
