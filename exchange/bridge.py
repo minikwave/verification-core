@@ -7,6 +7,13 @@ import subprocess
 import sys
 
 
+def unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("requests", type=Path)
@@ -19,14 +26,14 @@ def main():
         lines = []
         with args.requests.open(encoding="utf-8") as src:
             for line in src:
-                row = json.loads(line)
+                row = json.loads(line, object_pairs_hook=unique)
                 policy = row["policy"]
                 if policy not in ("receipt-only", "receipt-or-payment"):
                     raise ValueError
                 proc = subprocess.run(sys.argv[sep + 1:], input=json.dumps(row["input"]).encode("utf8"),
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
                                       env=dict(os.environ, VERIFICATION_CORE_CAPTURE_POLICY=policy), timeout=15)
-                reply = {"id": row["id"], "policy": policy, "decision": json.loads(proc.stdout.decode("utf8"))}
+                reply = {"id": row["id"], "policy": policy, "decision": json.loads(proc.stdout.decode("utf8"), object_pairs_hook=unique)}
                 lines.append(json.dumps(reply, allow_nan=False))
         if len(lines) != 104:
             raise ValueError

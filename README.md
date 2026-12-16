@@ -6,6 +6,10 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
 
+## Build an adapter for your tool
+
+[Declare post-capture v1 support](exchange/ADAPTER.md) before running a private comparison. The same 104 evaluations are pinned for the v0.1.0 and v0.2.0 packages. Profile checks cover the evidence protocol only.
+
 ## First check in 30 seconds
 
 Use Node.js 22.14+ or 24 and a current source checkout. The bundled example is the same synthetic case you can download from [Receipt Lab](https://receipt-lab-production.up.railway.app/#case=bound-fallback). No install, account, network or wallet is needed to run the check.
