@@ -52,6 +52,27 @@ with TemporaryDirectory() as tmp:
     record=json.loads((dest/"adapter.json").read_bytes())
     assert record["matched"] and not record["externalAdoption"] and record["exchange"]["count"]==104
     assert not record["canExecute"]
+    def snapshot():
+        return {f.name:f.read_bytes() for f in dest.iterdir()}
+    saved=snapshot()
+    expect(0,"audit",profile,request,reply,dest)
+    assert saved == snapshot()
+    for delta in [dict(matched=False), dict(canExecute=True), dict(externalAdoption=True),
+                  dict(synthetic=False), dict(revision="1.2.4"),dict(suiteSha256="0"*64)]:
+        forged=dict(record, **delta)
+        (dest/"adapter.json").write_bytes(json.dumps(forged, sort_keys=True, separators=(",",":")).encode()+b"\n")
+        expect(2,"audit",profile,request,reply,dest)
+    for name, data in saved.items():
+        (dest/name).write_bytes(b"{}")
+        expect(2,"audit",profile,request,reply,dest)
+        (dest/name).write_bytes(data)
+    (dest/"adapter.json").unlink()
+    expect(2,"audit",profile,request,reply,dest)
+    (dest/"adapter.json").write_bytes(saved["adapter.json"])
+    put(dict(example, revision="1.2.4"))
+    expect(2,"audit",profile,request,reply,dest)
+    put(example)
+    assert saved==snapshot()
     rows=reply.read_text().splitlines()
     first=json.loads(rows[0])
     decision=first["decision"]
@@ -60,6 +81,9 @@ with TemporaryDirectory() as tmp:
     decision["mayContinue"]=not decision["mayContinue"]
     rows[0]=json.dumps(first)
     reply.write_text("\n".join(rows)+"\n")
+    expect(2,"audit",profile,request,reply,dest)
     expect(1,"score",profile,request,reply,folder/"mismatch")
+    expect(1,"audit",profile,request,reply,folder/"mismatch")
+    assert saved==snapshot()
     assert not json.loads((folder/"mismatch"/"adapter.json").read_bytes())["matched"]
     print("ADAPTER_V1_PASS 104 calls, revision binding, incompatible profiles, mismatch control")
