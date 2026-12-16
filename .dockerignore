@@ -10,6 +10,7 @@
 !test/
 !conformance/
 !scripts/
+!docs/case-file.md
 **/node_modules
 **/__pycache__
 **/.env*

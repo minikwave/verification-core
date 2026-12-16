@@ -4,6 +4,8 @@ Open an issue describing the use case or bug. Use synthetic data and add regress
 
 ## First contribution
 
+For a focused start, run `node --test test/case-file.test.mjs test/case-cli.test.mjs` from the project root. The [checker guide](docs/case-file.md) includes an offline installation in a separate consumer directory. Compare its output against the source and make one altered copy fail. Preserve the LF ending in the bundled example. Include the revision, test command and failure code in the PR. Keep actual receipt data private.
+
 [Pick a task](https://github.com/minikwave/verification-core/issues/8) and name the case ID and policy you want to cover. Read the [adapter contract](conformance/post-capture-v1/README.md). A small fixture or adapter with a reproducible discrepancy is useful on its own.
 
 In the PR, include your runtime version, the failing and passing commands, and a report generated with `--report`. Review every attachment before sharing. Keep inputs, credentials and logs out of the issue. Use [private reporting](SECURITY.md) for vulnerabilities.

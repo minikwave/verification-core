@@ -22,6 +22,15 @@ node "$package/examples/replay.mjs" --verify "$consumer/checkout.json"
 node "$package/examples/replay.mjs" --json > "$consumer/packed.json"
 cmp "$consumer/checkout.json" "$consumer/packed.json"
 echo "PACKED_REPLAY_PASS 52x2 exact reports"
+cp test/case-cli.test.mjs "$consumer/"
+node --test "$consumer/case-cli.test.mjs"
+"$consumer/node_modules/.bin/verification-case" --json "$package/examples/receipt-case.json" > "$consumer/case-result.json"
+node --input-type=module -e '
+  import {readFileSync} from "node:fs";
+  const r = JSON.parse(readFileSync(process.argv[1], "utf8"));
+  if (!r.matched || r.id !== "bound-fallback" || r.canExecute !== false) throw Error("installed CLI mismatch");
+' "$consumer/case-result.json"
+echo "PACKED_CASE_PASS public import, example, npm executable and negative controls"
 # Test declarations from the archive in an isolated ESM project.
 node "$package/examples/stripe-refunds/partial-test.mjs"
 echo "INSTALLED_PARTIAL_PASS"

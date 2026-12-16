@@ -9,6 +9,9 @@ RUN node --test && node examples/stripe-refunds/scan-check.mjs && node examples/
  && npm install --prefix /consumer --ignore-scripts --offline --no-audit --no-fund "/consumer/$archive" \
  && node /consumer/node_modules/@minikwave/verification-core/examples/stripe-refunds/partial-test.mjs \
  && node /consumer/node_modules/@minikwave/verification-core/examples/replay.mjs \
+ && cp test/case-cli.test.mjs /consumer/ && node --test /consumer/case-cli.test.mjs \
+ && /consumer/node_modules/.bin/verification-case /consumer/node_modules/@minikwave/verification-core/examples/receipt-case.json > /consumer/case-check.txt \
+ && grep -q 'SYNTHETIC_CASE_MATCH bound-fallback' /consumer/case-check.txt \
  && echo "NODE22_PASS 22.14 source, guard, snapshot and installed replay" && touch /node22-passed
 
 FROM golang:1.25-bookworm AS gofixture

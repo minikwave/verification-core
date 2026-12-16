@@ -1,0 +1,2 @@
+examples/receipt-case.json text eol=lf
+scripts/check-case.mjs text eol=lf
