@@ -52,3 +52,18 @@ python -I -B exchange/adapter.py compare \
 ```
 
 The reviewer independently replays both audits from their original exchange bytes. The adapter name and suite must match, revisions and issued rounds must differ. The JSON keys `regressions`, `fixed` and `remaining` list cases by policy, profile and case ID. Remaining means both decisions failed the contract, even if the failing fields differ. Exit 0 means the candidate matched all 104 decisions. Exit 1 includes persisting failures. Exit 2 means the comparison is invalid and emits no comparison JSON. Compare consumes no adapter command and writes no results. A profile digest links artifacts, it does not attest who ran the adapter or which build produced the replies. Keep deployment and maintainer evidence separately.
+
+## Open the 104 decisions in Receipt Lab
+
+Use a trusted checkout. After scoring, keep the original round, replies and result folder. These commands create new files. They refuse existing destinations.
+
+```sh
+python3 -I -B exchange/adapter.py matrix profile.json round responses.jsonl result tool.json
+node scripts/railway-proof.mjs matrix reference.json
+```
+
+The first command re-audits the original exchange without running the adapter. Exit 0 indicates all cases matched. Exit 1 still exports a valid report of a mismatch. Exit 2 means the exchange or destination failed validation. The second command exports the built-in reference. Compare the printed MATRIX_SHA256 value with the template log. Open either file in the [Receipt Lab comparison page](https://receipt-lab-production.up.railway.app/compare.html). It recalculates all 150 attempts in your browser without sending the file.
+
+The decision-matrix-v1 envelope contains data and the lowercase SHA-256 of its compact, sorted-key JSON. Encode the envelope as compact sorted-key UTF-8 JSON followed by one LF. The 52 rows are sorted by public case ID. Each contains the ID and two ordered attempt lists, receipt-only first. Each attempt contains a Boolean gate, a sorted list of failed check codes, and a use outcome or null. The exporter replaces unrecognized diagnostic labels with `other`. The suite digest is pinned to the v1 contract. Changing an answer changes the checksum. A checksum establishes content equality only. Preserve external provenance separately.
+
+The matrix contains synthetic decisions. It omits operator identity, tool name, input values, private error messages and round identifiers. A replay cannot authorize a payment or establish external adoption.

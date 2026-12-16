@@ -39,6 +39,25 @@ def validate(profile):
     return x.sha(x.encoded(profile))
 
 
+def matrix(observed):
+    """Only public IDs, boolean gates, closed check names and use outcomes leave the audit."""
+    codes = {"amount", "currency", "duplicateEvidence", "evidenceId", "futureEvidence",
+             "issuedAtMs", "receipt", "retryConflict", "staleEvidence", "transactionId", "useContext"}
+
+    def steps(value):
+        return [[s["mayContinue"], sorted(c if c in codes else "other" for c in s["failedChecks"]),
+                 s.get("use")] for s in value.get("attempts", [value])]
+
+    indexed = {(case, policy): steps(value)
+               for (policy, _, case), value in observed.items()}
+    ids = sorted({case for case, _ in indexed})
+    x.require(len(ids) == 52 and len(indexed) == len(observed) == 104)
+    data = dict(schema="verification-core/decision-matrix-v1", suiteSha256=SUITE,
+                policies=list(x.POLICIES), synthetic=True, canExecute=False, externalAdoption=False,
+                rows=[[case, *(indexed[case, p] for p in x.POLICIES)] for case in ids])
+    return x.encoded(dict(data=data, sha256=x.sha(x.encoded(data)))) + b"\n"
+
+
 def compare(args):
     # Each side has an independent nonce and is audited before producing output.
     def side(prefix):
@@ -95,10 +114,10 @@ def run(args, silent=False):
         (args.round / "adapter.sha256").write_text(identity, encoding="ascii")
         return 0
     x.require(x.read(args.round / "adapter.sha256") == identity.encode("ascii"))
-    if args.action == "audit":
+    if args.action in ("audit", "matrix"):
         # Derive the verdict from the raw exchange and policy fixtures. Never
         # trust the claimed match flag or run the participant's command.
-        recomputed, _ = audit(args.round, args.responses, args.results)
+        recomputed, observed = audit(args.round, args.responses, args.results)
         status = 0 if recomputed["passed"] else 1
     else:
         status = x.score(args.round, args.responses, args.results)
@@ -108,10 +127,16 @@ def run(args, silent=False):
                   suiteSha256=SUITE, matched=status == 0, synthetic=True,
                   canExecute=False, externalAdoption=False, exchange=score)
     evidence = x.encoded(record)+b"\n"
-    if args.action == "audit":
+    if args.action in ("audit", "matrix"):
         x.require(score["requests_sha256"] == recomputed["requests_sha256"] and
                   score["responses_sha256"] == recomputed["responses_sha256"])
         x.require(x.read(args.results / "adapter.json") == evidence)
+        if args.action == "matrix":
+            output = matrix(observed)
+            with args.output.open("xb") as f:
+                f.write(output)
+            print("MATRIX_SHA256", x.parse(output)["sha256"])
+            return status
         if silent:
             return record, recomputed
         print("ADAPTER_MATCH" if not status else "ADAPTER_MISMATCH", identity)
@@ -126,17 +151,19 @@ def run(args, silent=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True, dest="action")
-    for action in ("init", "check", "issue", "score", "audit"):
+    for action in ("init", "check", "issue", "score", "audit", "matrix"):
         cmd = commands.add_parser(action)
         cmd.add_argument("profile", type=Path)
         if action == "init":
             cmd.add_argument("name")
             cmd.add_argument("revision")
-        if action in ("issue", "score", "audit"):
+        if action in ("issue", "score", "audit", "matrix"):
             cmd.add_argument("round", type=Path)
-        if action in ("score", "audit"):
+        if action in ("score", "audit", "matrix"):
             cmd.add_argument("responses", type=Path)
             cmd.add_argument("results", type=Path)
+        if action == "matrix":
+            cmd.add_argument("output", type=Path)
     diff = commands.add_parser("compare", help="re-audit two independent revisions and list changed cases")
     for prefix in ("before", "after"):
         for name in ("profile", "round", "responses", "results"):

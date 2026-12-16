@@ -16,7 +16,8 @@ COPY conformance/post-capture-v1/policy-overrides.json ./conformance/post-captur
 RUN node --test test/railway-proof.test.mjs && node examples/replay.mjs
 ARG RAILWAY_GIT_COMMIT_SHA
 RUN printf 'verification-core PASS %s\n' "${RAILWAY_GIT_COMMIT_SHA:-local}" > /passed \
- && node scripts/railway-proof.mjs emit "${RAILWAY_GIT_COMMIT_SHA:-local}" >> /passed
+ && node scripts/railway-proof.mjs emit "${RAILWAY_GIT_COMMIT_SHA:-local}" >> /passed \
+ && node scripts/railway-proof.mjs matrix >> /passed
 
 FROM busybox:1.37
 COPY --from=replay /passed /passed

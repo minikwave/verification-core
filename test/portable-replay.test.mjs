@@ -28,6 +28,10 @@ test("portable replay matches all decisions without dependencies or databases", 
   assert.match(run("scripts/check-case.mjs", caseFile), /SYNTHETIC_CASE_MATCH bound-fallback/);
   writeFileSync(caseFile, caseLine("bound-fallback").replace("bound-fallback", "payment-alone"));
   assert.throws(() => run("scripts/check-case.mjs", caseFile));
+  const batch=join(root,"portable.json");
+  const marker=run("scripts/railway-proof.mjs","matrix",batch).trim();
+  assert.equal(marker,"MATRIX_SHA256 "+JSON.parse(readFileSync(batch)).sha256);
+  assert.throws(()=>run("scripts/railway-proof.mjs","matrix",batch));
   const rev = "b".repeat(40);
   assert.equal(run("scripts/railway-proof.mjs", "emit", rev).trim(), "REPLAY_JSON " + summary(rev));
   writeFileSync(join(dir,"conformance/post-capture-v1/cases.json"), "{}");

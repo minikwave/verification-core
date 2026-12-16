@@ -74,6 +74,16 @@ with TemporaryDirectory() as tmp:
     expect(2,"audit",profile,request,reply,dest)
     put(example)
     assert saved==snapshot()
+    # Byte-for-byte cross-language reference, without any adapter identity or input.
+    match_file = folder / "same.json"
+    expect(0, "matrix", profile, request, reply, dest, match_file)
+    expect(2, "matrix", profile, request, reply, dest, match_file)
+    node_file = folder / "node.json"
+    subprocess.run(["node", adapter.parents[1]/"scripts"/"railway-proof.mjs", "matrix", node_file],
+                   check=True)
+    assert match_file.read_bytes() == node_file.read_bytes()
+    assert b"external-example" not in match_file.read_bytes()
+    assert len(json.loads(match_file.read_bytes())["data"]["rows"]) == 52
     rows=reply.read_text().splitlines()
     first=json.loads(rows[0])
     decision=first["decision"]
@@ -83,11 +93,27 @@ with TemporaryDirectory() as tmp:
     rows[0]=json.dumps(first)
     reply.write_text("\n".join(rows)+"\n")
     expect(2,"audit",profile,request,reply,dest)
+    invalid = folder / "invalid.json"
+    expect(2, "matrix", profile, request, reply, dest, invalid)
+    assert not invalid.exists()
     expect(1,"score",profile,request,reply,folder/"mismatch")
     expect(1,"audit",profile,request,reply,folder/"mismatch")
     assert saved==snapshot()
     assert not json.loads((folder/"mismatch"/"adapter.json").read_bytes())["matched"]
 
+    mismatch = folder / "different.json"
+    expect(1, "matrix", profile, request, reply, folder/"mismatch", mismatch)
+    assert mismatch.read_bytes() != match_file.read_bytes()
+    changed = json.loads(rows[0])
+    other = changed["decision"]
+    other.get("attempts", [other])[0]["failedChecks"] = ["tool-private-message"]
+    redacted = folder / "redacted.jsonl"
+    redacted.write_bytes(("\n".join([json.dumps(changed), *rows[1:]])+"\n").encode())
+    masked = folder / "masked.json"
+    expect(1, "score", profile, request, redacted, folder/"custom")
+    expect(1, "matrix", profile, request, redacted, folder/"custom", masked)
+    assert b"tool-private-message" not in masked.read_bytes() and b'"other"' in masked.read_bytes()
+    print("MATRIX_ADAPTER_PASS 104 decisions, mismatch, altered bytes, private labels")
     newer = folder / "profile-2.json"
     request2, reply2, dest2 = folder / "independent", folder / "answer2", folder / "verified"
     expect(0, "init", newer, example["name"], "1.2.4")

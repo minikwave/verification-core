@@ -1,9 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { summary, check } from "../scripts/railway-proof.mjs";
+import { summary, check, matrix } from "../scripts/railway-proof.mjs";
 import { replay } from "../examples/replay.mjs";
 
+test("decision matrix is deterministic, complete and scoped to synthetic case results", () => {
+  const {data,sha256}=matrix();
+  assert.equal(createHash("sha256").update(JSON.stringify(data)).digest("hex"),sha256);
+  assert.deepEqual(matrix(),{data,sha256});
+  assert.equal(data.rows.length,52);
+  assert.deepEqual(data.rows.map(r=>r[0]),replay().cases.map(r=>r.id).sort());
+  assert.equal(data.rows.reduce((sum,[,a,b])=>sum+a.length+b.length,0),150);
+  assert.deepEqual([data.synthetic,data.canExecute,data.externalAdoption],[true,false,false]);
+  assert.equal(data.schema,"verification-core/decision-matrix-v1");
+});
 const sha = "a".repeat(40);
 const line = summary(sha);
 
