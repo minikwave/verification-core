@@ -39,7 +39,44 @@ def validate(profile):
     return x.sha(x.encoded(profile))
 
 
-def run(args):
+def compare(args):
+    # Each side has an independent nonce and is audited before producing output.
+    def side(prefix):
+        values = {name: getattr(args, prefix + "_" + name)
+                  for name in ("profile", "round", "responses", "results")}
+        return run(argparse.Namespace(action="audit", **values), silent=True)
+
+    before, past = side("before")
+    after, current = side("after")
+    x.require(before["name"] == after["name"] and before["revision"] != after["revision"])
+    x.require(past["requests_sha256"] != current["requests_sha256"])
+
+    def failed(audited):
+        return {(row["policy"], item["profile"], item["id"])
+                for row in audited["scores"] for item in row["mismatches"]}
+
+    def describe(record, audited):
+        return dict(revision=record["revision"], adapterSha256=record["adapterSha256"],
+                    requestsSha256=audited["requests_sha256"], responsesSha256=audited["responses_sha256"],
+                    policies=[dict(policy=r["policy"], passed=r["passed"], total=r["total"])
+                              for r in audited["scores"]])
+
+    def cases(keys):
+        return [dict(policy=p, profile=f, id=i) for p, f, i in sorted(keys)]
+
+    old, new = failed(past), failed(current)
+    delta = dict(schema="verification-core/adapter-comparison-v1", name=before["name"],
+                 protocol=CONTRACT["protocol"], suiteSha256=SUITE,
+                 baseline=describe(before, past), candidate=describe(after, current),
+                 regressions=cases(new - old), fixed=cases(old - new), remaining=cases(old & new),
+                 synthetic=True, canExecute=False, externalAdoption=False)
+    print(x.encoded(delta).decode("utf-8"))
+    return int(bool(new))
+
+
+def run(args, silent=False):
+    if args.action == "compare":
+        return compare(args)
     full, _ = x.rows("0"*64)
     x.require(x.sha(full) == SUITE)
     if args.action == "init":
@@ -75,6 +112,8 @@ def run(args):
         x.require(score["requests_sha256"] == recomputed["requests_sha256"] and
                   score["responses_sha256"] == recomputed["responses_sha256"])
         x.require(x.read(args.results / "adapter.json") == evidence)
+        if silent:
+            return record, recomputed
         print("ADAPTER_MATCH" if not status else "ADAPTER_MISMATCH", identity)
         for row in recomputed["scores"]:
             print(row["policy"], str(row["passed"]) + "/" + str(row["total"]))
@@ -98,6 +137,10 @@ def main():
         if action in ("score", "audit"):
             cmd.add_argument("responses", type=Path)
             cmd.add_argument("results", type=Path)
+    diff = commands.add_parser("compare", help="re-audit two independent revisions and list changed cases")
+    for prefix in ("before", "after"):
+        for name in ("profile", "round", "responses", "results"):
+            diff.add_argument(prefix + "_" + name, type=Path)
     args = parser.parse_args()
     try:
         return run(args)
