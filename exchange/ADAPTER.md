@@ -40,3 +40,15 @@ Keep the original profile, issued round, exact response bytes and complete resul
 ## Windows checkouts
 
 The contract, checker and JSON inputs are pinned to LF in Git. If a pre-existing checkout converted these files to CRLF, preserve your work and run the commands from a fresh clone. The v1 profile intentionally rejects regenerated fingerprints. Do not disable the digest check.
+
+## Check a candidate revision against a baseline
+
+Keep a separate profile and issue a fresh round for each revision. Score both normally, then run from the repository root.
+
+```sh
+python -I -B exchange/adapter.py compare \
+  v1/profile.json v1/round v1/replies.jsonl v1/result \
+  v2/profile.json v2/round v2/replies.jsonl v2/result
+```
+
+The reviewer independently replays both audits from their original exchange bytes. The adapter name and suite must match, revisions and issued rounds must differ. The JSON keys `regressions`, `fixed` and `remaining` list cases by policy, profile and case ID. Remaining means both decisions failed the contract, even if the failing fields differ. Exit 0 means the candidate matched all 104 decisions. Exit 1 includes persisting failures. Exit 2 means the comparison is invalid and emits no comparison JSON. Compare consumes no adapter command and writes no results. A profile digest links artifacts, it does not attest who ran the adapter or which build produced the replies. Keep deployment and maintainer evidence separately.

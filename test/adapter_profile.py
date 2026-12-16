@@ -12,6 +12,7 @@ def expect(code, *args):
     rc = subprocess.run([*base, adapter, *args], capture_output=True)
     if rc.returncode != code:
         raise AssertionError([args[0], rc.returncode, rc.stdout[:200], rc.stderr[:200]])
+    return rc.stdout
 
 
 with TemporaryDirectory() as tmp:
@@ -86,4 +87,49 @@ with TemporaryDirectory() as tmp:
     expect(1,"audit",profile,request,reply,folder/"mismatch")
     assert saved==snapshot()
     assert not json.loads((folder/"mismatch"/"adapter.json").read_bytes())["matched"]
+
+    newer = folder / "profile-2.json"
+    request2, reply2, dest2 = folder / "independent", folder / "answer2", folder / "verified"
+    expect(0, "init", newer, example["name"], "1.2.4")
+    expect(0, "issue", newer, request2)
+    subprocess.run([*base, adapter.with_name("bridge.py"), request2/"send"/"requests.jsonl",
+                    reply2, "--", *command], check=True)
+    expect(0, "score", newer, request2, reply2, dest2)
+    old = [profile, request, reply, folder/"mismatch"]
+    new = [newer, request2, reply2, dest2]
+    fixed = json.loads(expect(0, "compare", *old, *new))
+    assert len(fixed["fixed"]) == 1 and not fixed["regressions"] and not fixed["remaining"]
+    assert not fixed["externalAdoption"] and not fixed["canExecute"] and fixed["synthetic"]
+    assert sum(p["passed"] for p in fixed["baseline"]["policies"]) == 103
+    assert sum(p["passed"] for p in fixed["candidate"]["policies"]) == 104
+    worse = json.loads(expect(1, "compare", *new, *old))
+    assert worse["regressions"] == fixed["fixed"] and not worse["fixed"]
+    assert not expect(2, "compare", *new, *new)
+    assert not expect(2, "compare", *old, profile, request, reply, dest)
+    stamp = (dest2/"adapter.json").read_bytes()
+    (dest2/"adapter.json").write_bytes(b"{}")
+    assert not expect(2, "compare", *old, *new)
+    (dest2/"adapter.json").write_bytes(stamp)
+    bad = [newer, request2, reply2, folder/"repeat-mismatch"]
+    lines = reply2.read_text().splitlines()
+    # A fresh nonce randomizes row order. Find the same policy and input.
+    def inputs(round_path):
+        return [json.loads(line) for line in (round_path/"send"/"requests.jsonl").read_bytes().splitlines()]
+    target = next(row for row in inputs(request) if row["id"] == first["id"])
+    token = next(row["id"] for row in inputs(request2)
+                 if (row["policy"], row["input"]) == (target["policy"], target["input"]))
+    index = next(i for i, line in enumerate(lines) if json.loads(line)["id"] == token)
+    item = json.loads(lines[index])
+    outcome = item["decision"]
+    if "attempts" in outcome:
+        outcome = outcome["attempts"][0]
+    outcome["mayContinue"] = not outcome["mayContinue"]
+    lines[index] = json.dumps(item)
+    reply2.write_text("\n".join(lines)+"\n")
+    expect(1, "score", *bad)
+    repeated = json.loads(expect(1, "compare", *old, *bad))
+    assert repeated["remaining"] == fixed["fixed"] and not repeated["regressions"]
+    assert not expect(2, "compare", *old, *new)
+    assert saved == snapshot()
+    print("ADAPTER_COMPARE_PASS 2 independent rounds, fixed, regression, remaining, invalid evidence")
     print("ADAPTER_V1_PASS 104 calls, revision binding, incompatible profiles, mismatch control")
