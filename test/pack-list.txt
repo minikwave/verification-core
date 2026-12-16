@@ -15,12 +15,14 @@ package/conformance/post-capture-v1/reference.mts
 package/conformance/post-capture-v1/replay_case.py
 package/conformance/post-capture-v1/reuse-cases.json
 package/conformance/post-capture-v1/review_pair.py
+package/docs/case-file.md
 package/examples/identity/README.md
 package/examples/identity/directory.mjs
 package/examples/identity/package-lock.json
 package/examples/identity/package.json
 package/examples/identity/verify.mjs
 package/examples/post-capture.mjs
+package/examples/receipt-case.json
 package/examples/reconcile.mjs
 package/examples/replay.mjs
 package/examples/review-host.mjs
@@ -42,6 +44,8 @@ package/examples/stripe-refunds/witness-test.mjs
 package/examples/stripe-refunds/witness-transport.mjs
 package/examples/stripe-sandbox.mjs
 package/package.json
+package/scripts/check-case.d.mts
+package/scripts/check-case.mjs
 package/src/adjustments.js
 package/src/alternate-payout.js
 package/src/capture-use.js

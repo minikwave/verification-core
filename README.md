@@ -6,6 +6,20 @@ A small, dependency-free, deterministic JavaScript library with TypeScript decla
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
 
+## First check in 30 seconds
+
+Use Node.js 22.14+ or 24 and a current source checkout. The bundled example is the same synthetic case you can download from [Receipt Lab](https://receipt-lab-production.up.railway.app/#case=bound-fallback). No install, account, network or wallet is needed to run the check.
+
+```sh
+node scripts/check-case.mjs examples/receipt-case.json
+```
+
+Expect `SYNTHETIC_CASE_MATCH bound-fallback`. The receipt lacks an amount. The receipt-only policy stops. The second policy continues because the independent payment record matches. Exit 0 confirms the reproduction, even when a policy says stop. No payment is authorized.
+
+[Check another file, use JSON in CI, or import the checker from an installed package](docs/case-file.md) · [한국어 안내](docs/case-file.md#한국어)
+
+The `verification-case` executable and `@minikwave/verification-core/case` import are included when packing this checkout. The original v0.1.0 release archive predates them. Use its replay command below for the complete suite.
+
 [Try the x402receipts integration](examples/x402-receipts/README.md) with synthetic HTTP requests and two recorded SDK versions. The example covers missing prices, conflicting evidence and repeated delivery without a wallet.
 
 [Compare missing observations with Agent Payment Evidence Lab](examples/evidence-lab/README.md). Run its analyzer on a pinned example, remove only the HTTP capture or only the payment verification, and see which checks require review.

@@ -4,6 +4,9 @@ import { createAdjustmentLedger, type AdjustmentOrder } from "@minikwave/verific
 import { openSqliteAdjustmentLedger } from "@minikwave/verification-core/sqlite";
 import { openSqliteRefundWatch } from "@minikwave/verification-core/sqlite";
 import { openSqlitePayoutReview } from "@minikwave/verification-core/sqlite";
+import { checkCase, caseLine } from "@minikwave/verification-core/case";
+const syntheticBytes = new TextEncoder().encode(caseLine("bound-fallback"));
+if (checkCase(syntheticBytes) !== "bound-fallback") throw Error("case comparison failed");
 // Compile the consumer with just the package declarations and TypeScript.
 // Use a private directory even when two test runners share a checkout.
 const builtin = (name: string) => import(name);

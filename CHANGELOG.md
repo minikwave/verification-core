@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Run `verification-case` on an unmodified synthetic Receipt Lab export. Use `--json` in a build or test harness. Exit 0 confirms that both decisions were reproduced, including a decision to stop.
+- Import the typed `@minikwave/verification-core/case` entry point. A small public example and its guide ship in the package.
+- Exercise the installed command and reject changed, oversized and incomplete examples. The original v0.1.0 archive stays pinned in earlier integration examples.
+
 ## 0.1.0
 
 First tagged distribution of the MIT library. Checks are deterministic. The host authenticates evidence, validates currency and transaction expectations, controls access, and chooses what to do with a decision.
