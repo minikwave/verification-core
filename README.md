@@ -18,7 +18,7 @@ Expect `SYNTHETIC_CASE_MATCH bound-fallback`. The receipt lacks an amount. The r
 
 [Check another file, use JSON in CI, or import the checker from an installed package](docs/case-file.md) · [한국어 안내](docs/case-file.md#한국어)
 
-The `verification-case` executable and `@minikwave/verification-core/case` import are included when packing this checkout. The original v0.1.0 release archive predates them. Use its replay command below for the complete suite.
+[Get v0.2.0 from GitHub Releases](https://github.com/minikwave/verification-core/releases/tag/v0.2.0) for the installed `verification-case` command, the typed `@minikwave/verification-core/case` import and a complete replay report. The example integrations that pin v0.1.0 still use their original archive.
 
 [Try the x402receipts integration](examples/x402-receipts/README.md) with synthetic HTTP requests and two recorded SDK versions. The example covers missing prices, conflicting evidence and repeated delivery without a wallet.
 
@@ -51,11 +51,12 @@ This isolated example runs 87 tests against the published package and the x402 S
 
 ## Install the tagged release
 
-Download `minikwave-verification-core-0.1.0.tgz` and `SHA256SUMS.txt` from [v0.1.0](https://github.com/minikwave/verification-core/releases/tag/v0.1.0). Check the archive digest against the release before installing.
+Download `minikwave-verification-core-0.2.0.tgz`, `receipt-case.json`, `replay.json` and `SHA256SUMS.txt` from [v0.2.0](https://github.com/minikwave/verification-core/releases/tag/v0.2.0). Verify all three SHA-256 digests in a fresh directory before installing. Run from that directory.
 
 ```sh
-npm install --ignore-scripts ./minikwave-verification-core-0.1.0.tgz
-node node_modules/@minikwave/verification-core/examples/replay.mjs
+npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./minikwave-verification-core-0.2.0.tgz
+node node_modules/@minikwave/verification-core/scripts/check-case.mjs --json ./receipt-case.json
+node node_modules/@minikwave/verification-core/examples/replay.mjs --verify ./replay.json
 ```
 
 | Feature | Runtime |
