@@ -1,2 +1,7 @@
 examples/receipt-case.json text eol=lf
 scripts/check-case.mjs text eol=lf
+
+# Fixed bytes are part of the post-capture v1 exchange protocol.
+exchange/CONTRACT.md text eol=lf
+conformance/post-capture-v1/*.json text eol=lf
+conformance/post-capture-v1/check.py text eol=lf
