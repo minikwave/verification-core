@@ -29,3 +29,7 @@ Run `python3 -I -B test/adapter_profile.py node examples/post-capture.mjs` and `
 ## 한국어 요약
 
 프로필을 만들고 검사한 뒤 회차를 발급합니다. 외부 팀은 `send` 폴더만 받아 자체 도구로 처리합니다. 운영 자료와 실행 파일은 회신하지 않습니다. 응답이 맞아도 실행자 신원·실거래·외부 채택은 확인되지 않습니다. 도구 버전이나 지원하는 규격이 바뀌면 새 회차로 대조하세요.
+
+## Windows checkouts
+
+The contract, checker and JSON inputs are pinned to LF in Git. If a pre-existing checkout converted these files to CRLF, preserve your work and run the commands from a fresh clone. The v1 profile intentionally rejects regenerated fingerprints. Do not disable the digest check.
