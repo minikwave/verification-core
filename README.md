@@ -4,6 +4,11 @@
 
 A small, dependency-free, deterministic JavaScript library with TypeScript declarations for checking agent tool results before allowing the next action. Adapted from the verification concepts used in Blockwave Labs' SoftAgent TypeScript project. This is a new independent, early-stage implementation, not a copy of the full internal runtime.
 
+> **For non-developers**  
+> This library helps decide whether an agent should continue after receiving a result.  
+> It does not send payments. SoftPay handles payments. This only checks evidence.  
+> See [blockwave-modules](https://github.com/minikwave/blockwave-modules) for a plain-language overview.
+
 > **SoftAgent / SoftPay alignment**  
 > This library is independent of SoftAgent and SoftPay core.  
 > SoftPay owns payment execution and receipts. SoftAgent owns the verification decision (PASSED / FAILED / NEEDS_ATTENTION).  
@@ -276,6 +281,4 @@ The application owns startup scans, scheduling, authorization and the durable ma
 | Dispatched | Look up the authoritative provider record. |
 | Completed or failed | Return the stored outcome. Failure is terminal. |
 | Pending, unavailable, missing or mismatched | Keep on the queue. Investigate and check again. |
-| Confirmed not processed | Preview the record and consider a single same-key redelivery if the original provider contract permits it. |
-
-Enable operator redelivery **on the first dispatch** only for a provider that atomically deduplicates the same operation ID across every attempt. A redelivery still uses the original key. It does not create a new order.
+| Confirmed not processed | Preview the record and consider a single same-key redelivery if the original provider contract allows it. |
