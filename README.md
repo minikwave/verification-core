@@ -2,6 +2,8 @@
 
 **Check what an agent received before it moves on.**
 
+[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/verification-core)
+
 A small, dependency-free, deterministic JavaScript library with TypeScript declarations for checking agent tool results before allowing the next action. Adapted from the verification concepts used in Blockwave Labs' SoftAgent TypeScript project. This is a new independent, early-stage implementation, not a copy of the full internal runtime.
 
 > **For non-developers**  
@@ -57,7 +59,7 @@ This isolated example runs 87 tests against the published package and the x402 S
 
 [Compare two independently exported files](examples/partner-orders/README.md) in a release test. This optional adapter runs against the pinned v0.1.0 package, reports row numbers and reason codes, and never authorizes payments. A normalized read and an expected order must come from different trust boundaries.
 
-[Reproduce both policies on Railway](docs/railway.md) in a private one-off service and compare the synthetic result with your own checkout. [Preview the Railway template](https://railway.com/deploy/uv7FbL) before deploying. Railway usage may incur charges.
+[Reproduce both policies on Railway](docs/railway.md) in a private one-off service and compare the synthetic result with your own checkout. [Deploy the Railway template](https://railway.com/deploy/verification-core) before deploying. Railway usage may incur charges.
 
 [Run all 104 checks offline](docs/railway.md#carry-the-replay-to-another-machine) with a portable folder, or use the small root Dockerfile for a one-off replay. No account or running server is needed for the offline check.
 
