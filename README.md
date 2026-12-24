@@ -2,6 +2,8 @@
 
 **Check what an agent received before it moves on.**
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Release: v0.2.0](https://img.shields.io/github/v/release/minikwave/verification-core?label=release)](https://github.com/minikwave/verification-core/releases/latest)
+
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/verification-core)
 
 A small, dependency-free, deterministic JavaScript library with TypeScript declarations for checking agent tool results before allowing the next action. Adapted from the verification concepts used in an independent TypeScript agent verification design. This is a new independent, early-stage implementation, not a copy of the full internal runtime.

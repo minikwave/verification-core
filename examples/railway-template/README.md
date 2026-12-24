@@ -4,7 +4,7 @@ This [Railway Infrastructure as Code](https://docs.railway.com/infrastructure-as
 
 ## Preview in the Railway dashboard
 
-Open the [shared template](https://railway.com/deploy/uv7FbL) to inspect the service before spending resources. Check the GitHub source and use a dedicated project with no shared secrets. Record the deployed commit and follow the [comparison guide](../../docs/railway.md#compare-from-a-second-machine) after the build. The CLI workflow below is an alternative for teams that want to inspect a configuration plan first.
+Open the [shared template](https://railway.com/deploy/verification-core) to inspect the service before spending resources. Check the GitHub source and use a dedicated project with no shared secrets. Record the deployed commit and follow the [comparison guide](../../docs/railway.md#compare-from-a-second-machine) after the build. The CLI workflow below is an alternative for teams that want to inspect a configuration plan first.
 
 ## Preview in an isolated environment
 

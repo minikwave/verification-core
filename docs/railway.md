@@ -29,7 +29,7 @@ For a direct run from source, use the last two commands in the checkout. The por
 
 ## Start with the shared template
 
-Open the [verification-core marketplace template](https://railway.com/deploy/verification-core) (or the previous direct link [railway.com/deploy/uv7FbL](https://railway.com/deploy/uv7FbL)) and inspect the service before starting a deployment. Select a dedicated project without shared secrets. Check for one service sourced from `minikwave/verification-core` on `main`, no variable inputs, no volumes and no public network exposure. Check for Dockerfile.railway and restart policy NEVER in the full template. There is no web endpoint to visit. Read the build and deployment logs, then compare the result below. Record the deployed commit because `main` can change.
+Open the [verification-core marketplace template](https://railway.com/deploy/verification-core) and inspect the service before starting a deployment. Select a dedicated project without shared secrets. Check for one service sourced from `minikwave/verification-core` on `main`, no variable inputs, no volumes and no public network exposure. Check for Dockerfile.railway and restart policy NEVER in the full template. There is no web endpoint to visit. Read the build and deployment logs, then compare the result below. Record the deployed commit because `main` can change.
 
 To preview a dedicated service from the CLI, use the [Railway IaC template](../examples/railway-template/README.md). It follows the selected GitHub branch. For a specific reviewed commit, follow the steps below.
 
