@@ -4,16 +4,15 @@
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/verification-core)
 
-A small, dependency-free, deterministic JavaScript library with TypeScript declarations for checking agent tool results before allowing the next action. Adapted from the verification concepts used in Blockwave Labs' SoftAgent TypeScript project. This is a new independent, early-stage implementation, not a copy of the full internal runtime.
+A small, dependency-free, deterministic JavaScript library with TypeScript declarations for checking agent tool results before allowing the next action. Adapted from the verification concepts used in an independent TypeScript agent verification design. This is a new independent, early-stage implementation, not a copy of the full internal runtime.
 
 > **For non-developers**  
 > This library helps decide whether an agent should continue after receiving a result.  
-> It does not send payments. SoftPay handles payments. This only checks evidence.  
-> See [blockwave-modules](https://github.com/minikwave/blockwave-modules) for a plain-language overview.
+> It does not send payments. This only checks evidence.
 
-> **SoftAgent / SoftPay alignment**  
-> This library is independent of SoftAgent and SoftPay core.  
-> SoftPay owns payment execution and receipts. SoftAgent owns the verification decision (PASSED / FAILED / NEEDS_ATTENTION).  
+> **Scope**  
+> This library is independent of any payment or agent runtime core.  
+> Payment execution and receipts are handled by the payment layer. The verification decision (PASSED / FAILED / NEEDS_ATTENTION) is handled by the agent layer.  
 > Evidence is treated as public refs only. Amount is always a string.
 
 [Pick a first contribution](https://github.com/minikwave/verification-core/issues/8) · [Replay a tool adapter](conformance/post-capture-v1/README.md) · [Roadmap](https://github.com/minikwave/verification-core/blob/main/ROADMAP.md)
