@@ -1,0 +1,19 @@
+   Compiling test(receipt_gate_unittest) receipt_gate v0.1.0 (/workspace/work/starknet-receipt-gate/contracts/Scarb.toml)
+   Compiling test(receipt_gate_integrationtest) receipt_gate_integrationtest v0.1.0 (/workspace/work/starknet-receipt-gate/contracts/Scarb.toml)
+    Finished `dev` profile target(s) in 0 seconds
+
+
+Collected 9 test(s) from receipt_gate package
+Running 0 test(s) from src/
+Running 9 test(s) from tests/
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_amount_plus_one_rejected_no_funds_moved (l1_gas: ~0, l1_data_gas: ~864, l2_gas: ~6040570)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_expired_rejected_no_funds_moved (l1_gas: ~0, l1_data_gas: ~864, l2_gas: ~5560140)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_reregistration_rejected (l1_gas: ~0, l1_data_gas: ~864, l2_gas: ~5259930)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_reused_receipt_rejected_second_time (l1_gas: ~0, l1_data_gas: ~1152, l2_gas: ~7954560)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_unknown_receipt_rejected (l1_gas: ~0, l1_data_gas: ~864, l2_gas: ~5199780)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_mark_used_only_by_gate (l1_gas: ~0, l1_data_gas: ~864, l2_gas: ~4892900)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_happy_path_pays_once (l1_gas: ~0, l1_data_gas: ~1152, l2_gas: ~8761750)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_payee_mismatch_rejected (l1_gas: ~0, l1_data_gas: ~864, l2_gas: ~5212970)
+[PASS] receipt_gate_integrationtest::test_receipt_gate::test_record_only_by_owner (l1_gas: ~0, l1_data_gas: ~864, l2_gas: ~4898090)
+Tests: 9 passed, 0 failed, 0 ignored, 0 filtered out
+

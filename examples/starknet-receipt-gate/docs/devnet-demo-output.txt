@@ -1,0 +1,9 @@
+ReceiptGate     0x1428b2ee213a69ad9dce6629d312d544da0531810feec3ea7fbfd13bceeaed7
+┌─────────┬────────────────────────┬──────────────────────────┬───────────────────┬────────────────────────────┬───────────┐
+│ (index) │ case                   │ offchain                 │ validate          │ onchain                    │ moved     │
+├─────────┼────────────────────────┼──────────────────────────┼───────────────────┼────────────────────────────┼───────────┤
+│ 0       │ 'happy path'           │ 'PASS'                   │ 'PASS'            │ 'EXECUTED 0x51b55cb00e…'   │ '1000000' │
+│ 1       │ 'amount +1 minor unit' │ 'BLOCK(AMOUNT_MISMATCH)' │ 'AMOUNT_MISMATCH' │ 'REVERTED AMOUNT_MISMATCH' │ '0'       │
+│ 2       │ 'expired'              │ 'BLOCK(RECEIPT_EXPIRED)' │ 'RECEIPT_EXPIRED' │ 'REVERTED RECEIPT_EXPIRED' │ '0'       │
+│ 3       │ 'reused receipt'       │ 'BLOCK(RECEIPT_USED)'    │ 'RECEIPT_USED'    │ 'REVERTED RECEIPT_USED'    │ '0'       │
+└─────────┴────────────────────────┴──────────────────────────┴───────────────────┴────────────────────────────┴───────────┘

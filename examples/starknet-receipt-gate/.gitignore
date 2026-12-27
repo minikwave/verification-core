@@ -1,0 +1,4 @@
+contracts/target/
+contracts/.snfoundry_cache/
+scripts/node_modules/
+.env
