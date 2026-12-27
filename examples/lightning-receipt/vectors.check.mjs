@@ -1,6 +1,6 @@
 // Run by this example's own `npm test` (node --test ./*.check.mjs).
 // Named *.check.mjs so the repo-root `node --test` glob does not pick it up
-// (root CI does not install this example's dependencies).
+// (the root test run does not install this example's dependencies).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

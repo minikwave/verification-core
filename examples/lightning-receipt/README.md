@@ -4,7 +4,8 @@ This example checks whether a BOLT11 invoice and a 32-byte preimage form a
 valid receipt for an expected payee, amount, network and time window. It runs
 fully offline: no node, no network calls, no clock reads, no randomness.
 
-It is the days 1–4 spike: core function, reason codes and vectors. It lives
+It is the days 1–6 spike: core function, reason codes, vectors, receipts
+from a real regtest payment, and a determinism check. It lives
 here as an example with its own `package.json`. It does not touch `src/`.
 
 ```js
@@ -69,9 +70,9 @@ The codes are listed in [REASON_CODES.md](./REASON_CODES.md).
 - **Not supported:** BOLT12 offers and invoices, keysend and AMP (which have no
   invoice), and route hints and fallback addresses (which are parsed but
   ignored).
-- **Vectors are spec examples and synthetic invoices only.** There are no real
-  payments yet. Regtest-sourced receipts (Polar, LND or CLN) are the plan's
-  day 5.
+- **No mainnet or testnet payment has been checked.** The real receipts are
+  from a local regtest network (LND only, one implementation). Invoices from
+  CLN, Eclair or LDK have not been tested.
 - This is a spike. It has not been reviewed or audited. Do not use it to move
   money.
 
@@ -123,16 +124,41 @@ know the signet prefix `tbs`.
   (and `… KEY B …`). They are not real nodes, control no funds, and are
   published on purpose.
 
-Regenerate with `npm run vectors`. The output is byte-identical across runs.
+Regenerate with `npm run vectors`. The output is byte-identical across runs
+and across Node.js 20, 22 and 24 (see [DETERMINISM.md](./DETERMINISM.md)).
 Expected outcomes are written by hand in `gen-vectors.mjs`, not computed by the
 verifier.
+
+### Regtest receipts
+
+`vectors/regtest.v0.json` holds 9 receipts from a real payment flow: 3 positive
+and 6 negative. They were captured once on a local regtest network:
+
+- bitcoind v32.1.0 and two lnd v0.22.0-beta nodes (alice pays, bob issues),
+  official release binaries, sha256 checked against the release manifests
+- one 1,000,000 sat channel from alice to bob
+- three invoices from `lncli addinvoice` on bob: 1000 sat, amountless (alice
+  paid 2100 sat), and 500 sat with a description hash and `x=86400`
+- each preimage from alice's `lncli payinvoice`, matched against bob's
+  `lookupinvoice`; `nowSec` is bob's `settle_date`
+
+Negatives reuse those real invoices: payer pubkey pinned as payee, another
+invoice's preimage, one second past expiry, mainnet expected, amountless
+without an amount, and amount mismatch. Expected outcomes are written by hand.
+
+Regtest only: no mainnet or testnet, no real funds. The node keys were
+throwaway regtest keys and those nodes no longer exist.
+`scripts/regtest-capture.sh` repeats the capture. It creates new keys and
+invoices, so it writes to a scratch directory and does not overwrite the
+committed file.
 
 ## Run
 
 ```sh
 cd examples/lightning-receipt
 npm ci
-npm test          # node --test ./*.check.mjs
+npm test          # node --test ./*.check.mjs  (73 tests)
+bash scripts/determinism.sh   # repeat-run and Node.js 20/22/24 matrix
 node cli.mjs --invoice lnbcrt10u1… --preimage <64 hex> --payee 02… --amount-msat 1000000 --network regtest --now 1767225660
 ```
 
@@ -143,9 +169,10 @@ Test files are named `*.check.mjs` on purpose. The repo-root `npm test`
 (`node --test`) does not pick them up, so the root test run does not need this example's
 dependencies.
 
-## Not done yet (plan days 5–7)
+## Not done yet (plan day 7)
 
-- regtest-sourced receipts
-- a cross-Node-version determinism matrix and `DETERMINISM.md`
+- a determinism run on linux-x64 (only linux-arm64 was available; see
+  DETERMINISM.md)
+- regtest receipts from CLN or another implementation (LND only so far)
 - a `v0.1.0-spike` tag
 - a "review wanted" issue
