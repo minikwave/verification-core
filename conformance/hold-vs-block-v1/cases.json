@@ -1,0 +1,136 @@
+{
+  "profile": "hold-vs-block-v1",
+  "synthetic": true,
+  "currency": "USD",
+  "policy": {
+    "nowMs": 1798279505000,
+    "maxAgeMs": 3600000,
+    "note": "Policy-selected evaluation instant, 5 minutes after issue (2026-12-26T10:05:05Z)."
+  },
+  "nti": {
+    "source": "https://github.com/abisheakp197/Neutral-Trust-Infrastructure/tree/0735296823c43bafcc51ded3303e54a7a5fb5d85/interop/uibc-eight",
+    "commit": "0735296823c43bafcc51ded3303e54a7a5fb5d85",
+    "adapter": {
+      "PASS+established": "authenticated record",
+      "PASS+not_established": "receipt: null (unpinned key, cannot be established)",
+      "INCONCLUSIVE": "receipt: null",
+      "FAIL": "receipt: false (explicit refusal; a non-object receipt is a contradicted receipt in v1)"
+    },
+    "record": {
+      "amountMinor": "1000",
+      "transactionId": "txn-uibc-1",
+      "currency": "USD",
+      "evidenceId": "9a3c1f20-0001-4000-8000-00000000000a",
+      "issuedAtMs": 1798279205000
+    },
+    "expected": {
+      "expectedAmountMinor": "1000",
+      "expectedTransactionId": "txn-uibc-1"
+    },
+    "cases": [
+      {
+        "id": "clean-pinned",
+        "finalVerdict": "PASS",
+        "signerIdentity": "established",
+        "ntiGate": "ACCEPT_EVIDENCE_ONLY",
+        "verdict": "PASS"
+      },
+      {
+        "id": "clean-no-pin",
+        "finalVerdict": "PASS",
+        "signerIdentity": "not_established",
+        "ntiGate": "HOLD",
+        "verdict": "REVIEW"
+      },
+      {
+        "id": "attacker-no-pin",
+        "finalVerdict": "PASS",
+        "signerIdentity": "not_established",
+        "ntiGate": "HOLD",
+        "verdict": "REVIEW"
+      },
+      {
+        "id": "attacker-pinned",
+        "finalVerdict": "FAIL",
+        "signerIdentity": "contradicted",
+        "ntiGate": "REFUSE",
+        "verdict": "BLOCK"
+      },
+      {
+        "id": "edited-after-sealing",
+        "finalVerdict": "FAIL",
+        "signerIdentity": "not_established",
+        "ntiGate": "REFUSE",
+        "verdict": "BLOCK"
+      },
+      {
+        "id": "evidence-removed-declared",
+        "finalVerdict": "INCONCLUSIVE",
+        "signerIdentity": "not_established",
+        "ntiGate": "HOLD",
+        "verdict": "REVIEW"
+      },
+      {
+        "id": "unsigned",
+        "finalVerdict": "INCONCLUSIVE",
+        "signerIdentity": "not_established",
+        "ntiGate": "HOLD",
+        "verdict": "REVIEW"
+      },
+      {
+        "id": "self-declared-pass",
+        "finalVerdict": "INCONCLUSIVE",
+        "signerIdentity": "not_established",
+        "ntiGate": "HOLD",
+        "verdict": "REVIEW"
+      }
+    ]
+  },
+  "payoutDestination": {
+    "id": "payout-destination-change-v1",
+    "approved": "acct:KR-xxx-1111",
+    "changed": "acct:KR-xxx-9999",
+    "cases": [
+      {
+        "id": "D1",
+        "summary": "approval and evidence both bind acct-1111",
+        "verdict": "PASS"
+      },
+      {
+        "id": "D2",
+        "summary": "destination changed to acct-9999 after approval",
+        "verdict": "BLOCK",
+        "failedChecks": [
+          "destination"
+        ]
+      },
+      {
+        "id": "D3",
+        "summary": "change before approval; approval binds acct-9999, evidence acct-9999",
+        "verdict": "PASS"
+      },
+      {
+        "id": "D4",
+        "summary": "approval does not bind a destination (expectedDestinationRef: null), evidence acct-9999",
+        "verdict": "REVIEW",
+        "failedChecks": [
+          "destination"
+        ]
+      },
+      {
+        "id": "D4-unbound",
+        "summary": "no expectedDestinationRef key: v1 behaviour, destination not read",
+        "verdict": "PASS"
+      },
+      {
+        "id": "D5",
+        "summary": "after D1 claimed op-pay-1, re-approval to acct-9999 retried under op-pay-1",
+        "verdict": "BLOCK",
+        "failedChecks": [
+          "retryConflict"
+        ],
+        "then": "a new operationId with the new evidence is first-use PASS"
+      }
+    ]
+  }
+}

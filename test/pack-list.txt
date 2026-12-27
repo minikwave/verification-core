@@ -49,6 +49,8 @@ package/scripts/check-case.mjs
 package/src/adjustments.js
 package/src/alternate-payout.js
 package/src/capture-use.js
+package/src/capture-verdict.d.ts
+package/src/capture-verdict.js
 package/src/index.d.ts
 package/src/index.js
 package/src/refund-integrity.js

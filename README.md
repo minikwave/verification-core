@@ -140,7 +140,7 @@ if (!decision.mayContinue) {
 
 - PASS: every required check passed.
 - BLOCK: an explicit failure or invalid policy was found.
-- REVIEW: execution or required evidence could not be established.
+- REVIEW: execution or required evidence could not be established, or a check returned neither `true` nor `false`.
 - Optional checks are reported; they never override required failures.
 
 ## Does a payment record fill a missing receipt amount?
@@ -165,6 +165,27 @@ Both policies require a receipt and check the transaction ID and currency on **e
 The default `receipt-or-payment` policy accepts the payment amount only when the receipt's amount and alias are absent or null. `receipt-only` checks payment identity but ignores its amount. A conflicting amount on the receipt fails either policy, including a conflicting zero. An unknown policy throws a `RangeError`.
 
 The [post-capture kit](conformance/post-capture-v1/README.md) covers 16 original inputs, 16 identity cases and 20 sequences of evidence use. Legacy inputs with no identity fields anywhere retain the v1 contract, which assumes the caller already verified transaction and currency. Supply `expectedTransactionId` to require these fields even if the provider omits them entirely.
+
+**Only pass records the caller verified against a pinned key.** A valid signature alone is not enough: a record that verifies under a key supplied by the signer, or one whose key could not be pinned to a trust anchor, has not been established. Pass `receipt: null` for it instead. verification-core does not verify signatures, keys or revocation lists.
+
+`decideCapture` from the main entry has two outcomes: `mayContinue: true`, or `mayContinue: false` with the failing checks. It does **not** return REVIEW. A missing receipt, a missing amount and a contradicting amount all stop the capture with the same `failedChecks`. When you need to tell "hold and re-evaluate" apart from "refuse", use the three-state entry below.
+
+### Hold or refuse? The `verdict` entry
+
+```js
+import { createCaptureLedger, decideCapture } from "@minikwave/verification-core/verdict";
+```
+
+This entry returns the same `mayContinue`, `failedChecks` and `use` as the main entry for every v1 input (the 104 post-capture-v1 evaluations are checked in `test/nti-verdict.test.mjs`), and adds:
+
+- `verdict`: `PASS` (continue), `BLOCK` (a supplied record contradicts the request: a different amount, transaction, currency or destination, a non-object receipt, an issue time after the evaluation time, a revoked record, reused evidence or a conflicting retry) or `REVIEW` (evidence missing or not established: no receipt, no amount, a missing field, stale evidence, no use context, a ledger error). `mayContinue` is `true` only for `PASS`.
+- `evaluatedAtMs` and `maxAgeMs`: the policy clock (`nowMs`) and maximum age that were used, so the decision can be recomputed later.
+- Optional `expectedDestinationRef` on the input: the payout destination bound by the trusted approval. Every supplied record must carry the same `destinationRef`; a different one is `BLOCK` with `failedChecks: ["destination"]`, a record without one is `REVIEW`. Passing the key with `null` means the approval did not bind a destination, which is also `REVIEW`. Leaving the key out keeps the v1 behaviour and does not read `destinationRef`. A bound destination is part of the retry identity.
+- Optional `revokedAtMs` on a record: at or before `nowMs` is `BLOCK` with `failedChecks: ["revoked"]`. Without a valid `nowMs` it is `REVIEW`.
+
+**Re-evaluating a held item.** A REVIEW decision does not claim the ledger. Once the evidence is established (a pinned key, a fresh record), call `decideCapture` again with the **same `operationId`**. Reusing the operation ID keeps the retry identity; a new operation ID for the same evidence ID after a successful claim is `duplicateEvidence`. A decision changed after a successful claim (a different destination or evidence) under the same operation ID is `retryConflict`: that is new work, so give it a new operation ID.
+
+The [hold-vs-block kit](conformance/hold-vs-block-v1/README.md) maps the eight Neutral Trust Infrastructure `uibc-eight` cases and five payout-destination-change cases onto this entry.
 
 ## Is this a retry or another use of the same receipt?
 
