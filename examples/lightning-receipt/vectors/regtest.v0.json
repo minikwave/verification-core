@@ -1,0 +1,202 @@
+{
+  "name": "bolt11-regtest-receipts",
+  "version": "v0",
+  "source": {
+    "note": "Captured once from a local regtest network: bitcoind v32.1.0 + two lnd v0.22.0-beta nodes (alice pays, bob issues), official release binaries (sha256 checked against the release manifests), linux-arm64. One 1,000,000 sat channel alice->bob. Invoices from `lncli addinvoice` on bob; preimages from `lncli payinvoice` on alice and matched against bob's `lookupinvoice r_preimage`. Regtest only: no mainnet/testnet, no real funds. The node keys are throwaway regtest keys and the nodes no longer exist. Expected outcomes are written by hand.",
+    "captured_at": 1798365215,
+    "bitcoind": "v32.1.0",
+    "lnd": "v0.22.0-beta",
+    "payee_node": "bob 03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1",
+    "payer_node": "alice 039834977900ffb730f81c3e7621225a1967a35b96979753afa7d35ef4d123817d",
+    "amounts_paid_msat": {
+      "rt-pos-01": "1000000",
+      "rt-pos-02": "2100000",
+      "rt-pos-03": "500000"
+    },
+    "description_hash_preimage": "regtest description hash body"
+  },
+  "counts": {
+    "total": 9,
+    "positive": 3,
+    "negative": 6
+  },
+  "vectors": [
+    {
+      "id": "rt-pos-01",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "positive",
+      "description": "LND regtest 1000 sat invoice, paid over a real channel; settle_date as now",
+      "invoice": "lnbcrt10u1p4npcqlpp5n5eet8kas78r7etgd34e5n765cexrrv26w5nfvxq8c0tx0enemnsdp8wfjkwar9wd6zqun9vdjkjur5yqcnqvpsypekzaqcqzzsxqrrsssp53a5xl8d6k08cshmr2h86zf26euyl4c4wzkfclk8y3jzu3ftz5zgq9qxpqysgq059ztun0jdxg6a874umpaa6md8wduavqf9zua8cf6r0mvggadms8rtffrs0fhre0h3pv6xu05kkwsrs5y8dy7k94u0ls0a3uv7vxu9qqq352gv",
+      "preimage": "b6cb6832ac85af344e8f79b0e89ed5f9406a244db3ce27c787597a81dcd6380f",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1",
+        "amountMsat": "1000000",
+        "network": "regtest"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "PASS",
+        "reasons": []
+      }
+    },
+    {
+      "id": "rt-pos-02",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "positive",
+      "description": "LND regtest amountless invoice, payer chose 2100 sat; caller supplies amount",
+      "invoice": "lnbcrt1p4npcqlpp54ap7qyupd5l608jasweklnjy9ypz7lhg60kse42782920asy58zsdqawfjkwar9wd6zqctdda6kuarvv4ehxcqzzsxqrrsssp5hr6hlp9wf3mk4xxxepylfkaax52rxq5lq0ztr49mwgj65gg7n75q9qxpqysgqx3jwf46uvsgc3c9lgy96f5r4sw3y79ad2fd3qrcx4ves46rgy59s8sm0kjzxszr0sj3slw4ra3p7rv3y96gvjepswygf44g34d0zqpcph7f70n",
+      "preimage": "648e560fbb3f4d7b3542930745cf1b814a1b6aff62df28382087dfd25975991e",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1",
+        "amountMsat": "2100000",
+        "network": "regtest"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "PASS",
+        "reasons": [
+          "AMOUNT_FROM_CALLER"
+        ]
+      }
+    },
+    {
+      "id": "rt-pos-03",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "positive",
+      "description": "LND regtest 500 sat invoice with description hash (h), x=86400",
+      "invoice": "lnbcrt5u1p4npcqlpp5majq2u7qg52ettjnapgnlgv4mavg89ts5raksymhuj8e003cwxwshp528kglrg2yhpgkjyvzvkhmk70fyvyuxuyytmxss5zagg8vsh9j29scqzzsxqyz5vqsp5d0ackn2l5xlf3dyq7qsr0ndxhd5ldm365g5x3mucj6ywzvf7ecqq9qxpqysgqwx4p724kh5racyajnlnc7ne9d7awvq843qr40usyeq0myauvx8j5mle2uw25w826xf6q9uffy6kulr7eay90f8xg8uq4vnpeq0qawcqpvrutjv",
+      "preimage": "5732a66e16ca2b2ab65c8017cb1d083bc088b0efbfff1bdc9f0e228235215323",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1",
+        "amountMsat": "500000",
+        "network": "regtest"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "PASS",
+        "reasons": []
+      }
+    },
+    {
+      "id": "rt-neg-01",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "negative",
+      "description": "real receipt, but payer node pubkey pinned as payee",
+      "invoice": "lnbcrt10u1p4npcqlpp5n5eet8kas78r7etgd34e5n765cexrrv26w5nfvxq8c0tx0enemnsdp8wfjkwar9wd6zqun9vdjkjur5yqcnqvpsypekzaqcqzzsxqrrsssp53a5xl8d6k08cshmr2h86zf26euyl4c4wzkfclk8y3jzu3ftz5zgq9qxpqysgq059ztun0jdxg6a874umpaa6md8wduavqf9zua8cf6r0mvggadms8rtffrs0fhre0h3pv6xu05kkwsrs5y8dy7k94u0ls0a3uv7vxu9qqq352gv",
+      "preimage": "b6cb6832ac85af344e8f79b0e89ed5f9406a244db3ce27c787597a81dcd6380f",
+      "expect": {
+        "payee": "039834977900ffb730f81c3e7621225a1967a35b96979753afa7d35ef4d123817d",
+        "network": "regtest"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "FAIL",
+        "reasons": [
+          "PAYEE_MISMATCH"
+        ]
+      }
+    },
+    {
+      "id": "rt-neg-02",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "negative",
+      "description": "invoice 1 presented with the preimage of invoice 3",
+      "invoice": "lnbcrt10u1p4npcqlpp5n5eet8kas78r7etgd34e5n765cexrrv26w5nfvxq8c0tx0enemnsdp8wfjkwar9wd6zqun9vdjkjur5yqcnqvpsypekzaqcqzzsxqrrsssp53a5xl8d6k08cshmr2h86zf26euyl4c4wzkfclk8y3jzu3ftz5zgq9qxpqysgq059ztun0jdxg6a874umpaa6md8wduavqf9zua8cf6r0mvggadms8rtffrs0fhre0h3pv6xu05kkwsrs5y8dy7k94u0ls0a3uv7vxu9qqq352gv",
+      "preimage": "5732a66e16ca2b2ab65c8017cb1d083bc088b0efbfff1bdc9f0e228235215323",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "FAIL",
+        "reasons": [
+          "PREIMAGE_MISMATCH"
+        ]
+      }
+    },
+    {
+      "id": "rt-neg-03",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "negative",
+      "description": "claimed settle time one second after expiry (timestamp + 3601)",
+      "invoice": "lnbcrt10u1p4npcqlpp5n5eet8kas78r7etgd34e5n765cexrrv26w5nfvxq8c0tx0enemnsdp8wfjkwar9wd6zqun9vdjkjur5yqcnqvpsypekzaqcqzzsxqrrsssp53a5xl8d6k08cshmr2h86zf26euyl4c4wzkfclk8y3jzu3ftz5zgq9qxpqysgq059ztun0jdxg6a874umpaa6md8wduavqf9zua8cf6r0mvggadms8rtffrs0fhre0h3pv6xu05kkwsrs5y8dy7k94u0ls0a3uv7vxu9qqq352gv",
+      "preimage": "b6cb6832ac85af344e8f79b0e89ed5f9406a244db3ce27c787597a81dcd6380f",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1"
+      },
+      "nowSec": 1798368816,
+      "want": {
+        "decision": "FAIL",
+        "reasons": [
+          "EXPIRED"
+        ]
+      }
+    },
+    {
+      "id": "rt-neg-04",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "negative",
+      "description": "regtest receipt, mainnet expected",
+      "invoice": "lnbcrt10u1p4npcqlpp5n5eet8kas78r7etgd34e5n765cexrrv26w5nfvxq8c0tx0enemnsdp8wfjkwar9wd6zqun9vdjkjur5yqcnqvpsypekzaqcqzzsxqrrsssp53a5xl8d6k08cshmr2h86zf26euyl4c4wzkfclk8y3jzu3ftz5zgq9qxpqysgq059ztun0jdxg6a874umpaa6md8wduavqf9zua8cf6r0mvggadms8rtffrs0fhre0h3pv6xu05kkwsrs5y8dy7k94u0ls0a3uv7vxu9qqq352gv",
+      "preimage": "b6cb6832ac85af344e8f79b0e89ed5f9406a244db3ce27c787597a81dcd6380f",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1",
+        "network": "bitcoin"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "FAIL",
+        "reasons": [
+          "NETWORK_MISMATCH"
+        ]
+      }
+    },
+    {
+      "id": "rt-neg-05",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "negative",
+      "description": "amountless invoice without an expected amount",
+      "invoice": "lnbcrt1p4npcqlpp54ap7qyupd5l608jasweklnjy9ypz7lhg60kse42782920asy58zsdqawfjkwar9wd6zqctdda6kuarvv4ehxcqzzsxqrrsssp5hr6hlp9wf3mk4xxxepylfkaax52rxq5lq0ztr49mwgj65gg7n75q9qxpqysgqx3jwf46uvsgc3c9lgy96f5r4sw3y79ad2fd3qrcx4ves46rgy59s8sm0kjzxszr0sj3slw4ra3p7rv3y96gvjepswygf44g34d0zqpcph7f70n",
+      "preimage": "648e560fbb3f4d7b3542930745cf1b814a1b6aff62df28382087dfd25975991e",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1",
+        "network": "regtest"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "ABSTAIN",
+        "reasons": [
+          "AMOUNT_UNSPECIFIED"
+        ]
+      }
+    },
+    {
+      "id": "rt-neg-06",
+      "source": "regtest-lnd",
+      "mode": "receipt",
+      "polarity": "negative",
+      "description": "amount mismatch on a real receipt",
+      "invoice": "lnbcrt10u1p4npcqlpp5n5eet8kas78r7etgd34e5n765cexrrv26w5nfvxq8c0tx0enemnsdp8wfjkwar9wd6zqun9vdjkjur5yqcnqvpsypekzaqcqzzsxqrrsssp53a5xl8d6k08cshmr2h86zf26euyl4c4wzkfclk8y3jzu3ftz5zgq9qxpqysgq059ztun0jdxg6a874umpaa6md8wduavqf9zua8cf6r0mvggadms8rtffrs0fhre0h3pv6xu05kkwsrs5y8dy7k94u0ls0a3uv7vxu9qqq352gv",
+      "preimage": "b6cb6832ac85af344e8f79b0e89ed5f9406a244db3ce27c787597a81dcd6380f",
+      "expect": {
+        "payee": "03db6329d99d4b28361a9a4e81ffed3d8df294acfb796622545aaba808023d25d1",
+        "amountMsat": "999000"
+      },
+      "nowSec": 1798365215,
+      "want": {
+        "decision": "FAIL",
+        "reasons": [
+          "AMOUNT_MISMATCH"
+        ]
+      }
+    }
+  ]
+}
