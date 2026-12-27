@@ -1,9 +1,21 @@
 /**
- * starknet-receipt-gate — devnet demo (PoC, synthetic data only).
+ * starknet-receipt-gate — demo (PoC, synthetic data / test token only).
  *
- * Prereqs:  starknet-devnet --seed 0   (local, default http://127.0.0.1:5050)
- *           cd contracts && scarb build  (with casm = true)
- * Run:      cd scripts && npm run demo
+ * Default: local devnet only.
+ *   Prereqs:  starknet-devnet --seed 0   (local, default http://127.0.0.1:5050)
+ *             cd contracts && scarb build  (with casm = true)
+ *   Run:      cd scripts && npm run demo
+ *   Refuses any RPC URL that is not localhost unless `--network sepolia` is passed.
+ *
+ * Sepolia (testnet, opt-in):  npm run demo -- --network sepolia
+ *   Needs env: SEPOLIA_RPC, DEPLOYER_ADDRESS, DEPLOYER_PRIVATE_KEY, DEPLOYER_PUBLIC_KEY,
+ *   OZ_CLASS_HASH, MERCHANT_ADDRESS (load them from a gitignored .env OUTSIDE the repo,
+ *   e.g. `set -a; . ../../../../starknet-sepolia/.env; set +a`). Asserts chain id is
+ *   SN_SEPOLIA and refuses anything else (never mainnet). Uses one throwaway deployer as
+ *   registry owner + payer; merchant is a plain receiving address. Deploys the OZ account
+ *   if needed. Refusal cases are sent on-chain with fixed resource bounds so they land as
+ *   REVERTED transactions (fee paid in test STRK, no mUSD moves). Writes all tx hashes to
+ *   ../docs/sepolia-run.json.
  *
  * Deploys a minimal MockERC20 (mUSD, 6 decimals, whole supply minted to the payer),
  * the ReceiptRegistry and the ReceiptGate; the payer approves the gate, then each
@@ -12,22 +24,31 @@
  * no tokens move. Prints, side by side, an off-chain pre-verdict (PASS/BLOCK) from the
  * real verification-core decision contract (decideCapture), the on-chain view verdict,
  * the pay() outcome, and real ERC-20 balances before/after.
- * Never targets Sepolia/mainnet: refuses any RPC URL that is not localhost.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Account, RpcProvider, Contract, CallData, config } from "starknet";
+import { Account, RpcProvider, Contract, CallData, config, constants } from "starknet";
 import { createCaptureLedger } from "@minikwave/verification-core";
 import { preVerdict, type Receipt, type Attempt } from "./prejudge.ts";
 
 config.set("logLevel", "ERROR"); // silence devnet fee-estimation warnings
 const decodeFelt = (v: unknown) => Buffer.from(BigInt(v as any).toString(16).padStart(2, "0"), "hex").toString("utf8");
 
-const RPC = process.env.DEVNET_RPC ?? "http://127.0.0.1:5050";
-if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(RPC)) {
-  throw new Error(`Refusing non-local RPC ${RPC}: this PoC is devnet-only.`);
+const argv = process.argv.slice(2);
+const ni = argv.indexOf("--network");
+const NETWORK = ni >= 0 ? argv[ni + 1] : "devnet";
+if (NETWORK !== "devnet" && NETWORK !== "sepolia") throw new Error(`Unknown --network ${NETWORK} (devnet | sepolia)`);
+const SEPOLIA = NETWORK === "sepolia";
+const RPC = SEPOLIA
+  ? (process.env.SEPOLIA_RPC ?? "https://starknet-sepolia-rpc.publicnode.com")
+  : (process.env.DEVNET_RPC ?? "http://127.0.0.1:5050");
+if (!SEPOLIA && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(RPC)) {
+  throw new Error(`Refusing non-local RPC ${RPC}: default mode is devnet-only (pass --network sepolia for testnet).`);
 }
+const need = (k: string) => { const v = process.env[k]; if (!v) throw new Error(`missing env ${k}`); return v; };
+const VOYAGER = "https://sepolia.voyager.online";
+const log: Record<string, any> = { network: NETWORK, rpc: RPC, txs: {} as Record<string, string>, cases: [] as any[] };
 const here = dirname(fileURLToPath(import.meta.url));
 const ART = join(here, "..", "contracts", "target", "dev");
 const load = (name: string) => ({
@@ -38,27 +59,54 @@ const load = (name: string) => ({
 
 async function main() {
   const provider = new RpcProvider({ nodeUrl: RPC });
-  const accs: any[] = (await (await fetch(`${RPC}/rpc`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "devnet_getPredeployedAccounts" }),
-  })).json()).result;
-  const owner = new Account({ provider, address: accs[0].address, signer: accs[0].private_key });
-  const merchant = accs[1].address as string;
-  const payer = new Account({ provider, address: accs[2].address, signer: accs[2].private_key });
+  let owner: Account, payer: Account, merchant: string;
+  if (SEPOLIA) {
+    const chain = await provider.getChainId();
+    if (chain !== constants.StarknetChainId.SN_SEPOLIA) throw new Error(`Refusing chain ${chain}: --network sepolia requires SN_SEPOLIA`);
+    owner = new Account({ provider, address: need("DEPLOYER_ADDRESS"), signer: need("DEPLOYER_PRIVATE_KEY") });
+    payer = owner; // one throwaway testnet deployer = registry owner + payer
+    merchant = need("MERCHANT_ADDRESS");
+    let deployed = true;
+    try { await provider.getClassHashAt(owner.address); } catch { deployed = false; }
+    if (!deployed) {
+      const pub = need("DEPLOYER_PUBLIC_KEY");
+      const r = await owner.deployAccount({ classHash: need("OZ_CLASS_HASH"), constructorCalldata: CallData.compile({ publicKey: pub }), addressSalt: pub });
+      await provider.waitForTransaction(r.transaction_hash);
+      log.txs.deploy_account = r.transaction_hash;
+      console.log(`deployed account ${r.contract_address} tx ${r.transaction_hash}`);
+    }
+  } else {
+    const accs: any[] = (await (await fetch(`${RPC}/rpc`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "devnet_getPredeployedAccounts" }),
+    })).json()).result;
+    owner = new Account({ provider, address: accs[0].address, signer: accs[0].private_key });
+    merchant = accs[1].address as string;
+    payer = new Account({ provider, address: accs[2].address, signer: accs[2].private_key });
+  }
+  log.accounts = { owner: owner.address, payer: payer.address, merchant };
 
+  // declare (skipped if the class already exists) + deploy, keeping both tx hashes
+  const dd = async (name: string, constructorCalldata: any) => {
+    const d = await owner.declareIfNot(load(name));
+    if (d.transaction_hash) { await provider.waitForTransaction(d.transaction_hash); log.txs[`declare_${name}`] = d.transaction_hash; }
+    const dep = await owner.deployContract({ classHash: d.class_hash, constructorCalldata });
+    await provider.waitForTransaction(dep.transaction_hash);
+    log.txs[`deploy_${name}`] = dep.transaction_hash;
+    (log.classes ??= {})[name] = d.class_hash;
+    return { deploy: { contract_address: dep.contract_address as string } };
+  };
   const FUND = 5_000_000n; // 5.000000 mUSD to the payer
-  const tok = await owner.declareAndDeploy({
-    ...load("MockERC20"),
-    constructorCalldata: CallData.compile({ recipient: payer.address, initial_supply: { low: FUND, high: 0n } }),
-  });
+  const tok = await dd("MockERC20", CallData.compile({ recipient: payer.address, initial_supply: { low: FUND, high: 0n } }));
   const tokAddr = tok.deploy.contract_address;
 
-  const reg = await owner.declareAndDeploy({ ...load("ReceiptRegistry"), constructorCalldata: CallData.compile({ owner: owner.address }) });
+  const reg = await dd("ReceiptRegistry", CallData.compile({ owner: owner.address }));
   const regAddr = reg.deploy.contract_address;
-  const gate = await owner.declareAndDeploy({ ...load("ReceiptGate"), constructorCalldata: CallData.compile({ registry: regAddr, token: tokAddr }) });
+  const gate = await dd("ReceiptGate", CallData.compile({ registry: regAddr, token: tokAddr }));
   const gateAddr = gate.deploy.contract_address;
   console.log(`MockERC20 (mUSD) ${tokAddr}\nReceiptRegistry  ${regAddr}\nReceiptGate      ${gateAddr}`);
   console.log(`payer    ${payer.address}\nmerchant ${merchant}`);
+  log.contracts = { MockERC20: tokAddr, ReceiptRegistry: regAddr, ReceiptGate: gateAddr };
 
   const registry = new Contract({ abi: load("ReceiptRegistry").contract.abi, address: regAddr, providerOrAccount: owner });
   // pay() is sent by the payer: the gate pulls funds from msg caller via transfer_from
@@ -72,20 +120,20 @@ async function main() {
     await provider.waitForTransaction(transaction_hash);
     return transaction_hash;
   };
-  await wait(registry.invoke("set_gate", [gateAddr]));
-  await wait(tokenAsPayer.invoke("approve", [gateAddr, { low: FUND, high: 0n }]));
+  log.txs.set_gate = await wait(registry.invoke("set_gate", [gateAddr]));
+  log.txs.approve = await wait(tokenAsPayer.invoke("approve", [gateAddr, { low: FUND, high: 0n }]));
   const payerStart = await bal(payer.address), merchantStart = await bal(merchant);
   console.log(`payer approved gate for ${fmt(FUND)} mUSD`);
 
   const now = (await provider.getBlock("latest")).timestamp;
   const AMT = 1_000_000n;
   const receipts: Receipt[] = [
-    { hash: "0x5ec0de01", amount: AMT, payee: merchant, expiresAt: now + 600 }, // happy + reuse
-    { hash: "0x5ec0de02", amount: AMT, payee: merchant, expiresAt: now + 600 }, // amount +1
+    { hash: "0x5ec0de01", amount: AMT, payee: merchant, expiresAt: now + 3600 }, // happy + reuse
+    { hash: "0x5ec0de02", amount: AMT, payee: merchant, expiresAt: now + 3600 }, // amount +1
     { hash: "0x5ec0de03", amount: AMT, payee: merchant, expiresAt: now - 1 },   // already expired
   ];
   for (const r of receipts) {
-    await wait(registry.invoke("record_receipt", [r.hash, { low: r.amount, high: 0n }, r.payee, r.expiresAt]));
+    log.txs[`record_${r.hash}`] = await wait(registry.invoke("record_receipt", [r.hash, { low: r.amount, high: 0n }, r.payee, r.expiresAt]));
   }
 
   const attempts: Attempt[] = [
@@ -96,17 +144,33 @@ async function main() {
   ];
   const vcLedger = createCaptureLedger();
   const rows: Record<string, string>[] = [];
+  let payBounds: any;
   for (const a of attempts) {
     const pB = await bal(payer.address), mB = await bal(merchant);
     const pre = preVerdict(receipts.find((r) => r.hash === a.hash), a, now, vcLedger);
     const view = decodeFelt(await gateC.call("validate_payment", [a.hash, { low: a.amount, high: 0n }, a.payee]));
     let onchain: string;
+    let txHash: string | undefined;
+    const call = gateC.populate("pay", [a.hash, { low: a.amount, high: 0n }, a.payee]);
     try {
-      const tx = await wait(gateC.invoke("pay", [a.hash, { low: a.amount, high: 0n }, a.payee]));
-      onchain = `EXECUTED ${tx.slice(0, 12)}…`;
+      txHash = await wait(payer.execute(call));
+      onchain = `EXECUTED ${txHash.slice(0, 12)}…`;
+      if (SEPOLIA && !payBounds) {
+        const rb = (await provider.getTransactionByHash(txHash) as any).resource_bounds;
+        const b = (g: any) => ({ max_amount: BigInt(g.max_amount), max_price_per_unit: BigInt(g.max_price_per_unit) * 2n });
+        payBounds = { l1_gas: b(rb.l1_gas), l2_gas: b(rb.l2_gas), l1_data_gas: b(rb.l1_data_gas) };
+      }
     } catch (e: any) {
       const m = String(e?.message ?? e).match(/(AMOUNT_MISMATCH|RECEIPT_EXPIRED|RECEIPT_USED|PAYEE_MISMATCH|UNKNOWN_RECEIPT|INSUFFICIENT_ALLOWANCE|INSUFFICIENT_BALANCE)/);
       onchain = `REVERTED ${m ? m[1] : "(see error)"}`;
+      if (SEPOLIA && payBounds) {
+        // put the refusal on-chain: fixed bounds skip fee estimation, so the tx is included as REVERTED
+        const { transaction_hash } = await payer.execute(call, { resourceBounds: payBounds });
+        const rc: any = await provider.waitForTransaction(transaction_hash, { successStates: ["ACCEPTED_ON_L2", "ACCEPTED_ON_L1"] as any, errorStates: [] as any });
+        txHash = transaction_hash;
+        const reason = String(rc?.revert_reason ?? "").match(/(AMOUNT_MISMATCH|RECEIPT_EXPIRED|RECEIPT_USED|PAYEE_MISMATCH|UNKNOWN_RECEIPT)/);
+        onchain = `${rc?.execution_status ?? "?"} ${reason ? reason[1] : (m ? m[1] : "")} ${txHash.slice(0, 12)}…`;
+      }
     }
     const pA = await bal(payer.address), mA = await bal(merchant);
     rows.push({
@@ -115,11 +179,19 @@ async function main() {
       "merchant before→after": `${fmt(mB)}→${fmt(mA)}`,
       "receipt used": String((await registry.call("get_receipt", [a.hash]) as any).used),
     });
+    log.cases.push({ ...rows[rows.length - 1], tx: txHash ?? null });
   }
   console.table(rows);
   const payerEnd = await bal(payer.address), merchantEnd = await bal(merchant);
   console.log(`\nERC-20 totals (mUSD): payer ${fmt(payerStart)} → ${fmt(payerEnd)} | merchant ${fmt(merchantStart)} → ${fmt(merchantEnd)}`);
   console.log(`merchant delta = ${fmt(merchantEnd - merchantStart)} (expected exactly one ${fmt(AMT)} transfer)`);
+  log.totals = { payer: [fmt(payerStart), fmt(payerEnd)], merchant: [fmt(merchantStart), fmt(merchantEnd)] };
+  if (SEPOLIA) {
+    log.finishedAt = new Date().toISOString();
+    writeFileSync(join(here, "..", "docs", "sepolia-run.json"), JSON.stringify(log, null, 2) + "\n");
+    for (const [k, h] of Object.entries(log.txs)) console.log(`${k.padEnd(28)} ${VOYAGER}/tx/${h}`);
+    for (const c of log.cases) if (c.tx) console.log(`${c.case.padEnd(28)} ${VOYAGER}/tx/${c.tx}`);
+  }
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

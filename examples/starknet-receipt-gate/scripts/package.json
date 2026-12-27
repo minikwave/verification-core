@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "demo": "tsx demo.ts",
+    "demo:sepolia": "tsx demo.ts --network sepolia",
     "test": "tsx --test prejudge-check.ts"
   },
   "dependencies": {
