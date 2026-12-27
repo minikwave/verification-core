@@ -1,0 +1,19 @@
+BUILDING AptosReceiptGate
+Running Move unit tests
+[ PASS    ] 0xc0ffee::receipt_gate_tests::amount_plus_one_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::expired_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::happy_path_moves_exact_amount_once
+[ PASS    ] 0xc0ffee::receipt_gate_tests::insufficient_balance_aborts_in_transfer
+[ PASS    ] 0xc0ffee::receipt_gate_tests::malformed_signature_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::non_authority_cannot_record
+[ PASS    ] 0xc0ffee::receipt_gate_tests::payee_mismatch_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::re_registration_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::refusals_report_codes_and_move_nothing
+[ PASS    ] 0xc0ffee::receipt_gate_tests::reused_receipt_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::signature_by_other_key_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::signature_over_different_terms_aborts
+[ PASS    ] 0xc0ffee::receipt_gate_tests::unknown_receipt_aborts
+Test result: OK. Total tests: 13; passed: 13; failed: 0
+{
+  "Result": "Success"
+}

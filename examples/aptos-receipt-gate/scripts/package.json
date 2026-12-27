@@ -1,0 +1,17 @@
+{
+  "name": "aptos-receipt-gate-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "demo": "tsx demo.ts",
+    "test": "tsx --test prejudge.check.ts"
+  },
+  "dependencies": {
+    "@aptos-labs/ts-sdk": "^8.0.2",
+    "@minikwave/verification-core": "github:minikwave/verification-core#v0.2.0",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0"
+  }
+}

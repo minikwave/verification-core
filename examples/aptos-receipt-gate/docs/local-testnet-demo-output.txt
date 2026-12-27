@@ -1,0 +1,22 @@
+# npm run demo — recorded 2026-12-27 KST
+# Aptos CLI 9.7.0 (aarch64) local testnet: aptos node run-local-testnet --test-dir <ledger> --force-restart --assume-yes --no-txn-stream (faucet on, no indexer API), chain_id 4
+# Node v22.24.0, @aptos-labs/ts-sdk 8.0.2; throwaway in-memory keys; synthetic mUSD test FA
+
+
+> aptos-receipt-gate-scripts@0.1.0 demo
+> tsx demo.ts
+
+Note: using CUSTOM network will require queries to lookup ChainId
+receipt_gate module 0x0afdd3996118156ec6b2792f602d128a35432463f2ad63127fd86b0cafff31bf::receipt_gate
+payer    0x88bd475bf07dbe61ef52bf83c852924163e84c16d201803b9191252bd5de8dbb
+merchant 0xae1daba759ebb89b38fc622f032995610bfbb62209a60fa396c184b070f2c800
+payer funded 5.000000 mUSD (synthetic test FA)
+
+case                  offchain                validate         onchain                  payer mUSD         merchant mUSD      receipt used
+happy path            PASS                    PASS             EXECUTED 0xd5cc…         5.000000→4.000000  0.000000→1.000000  true
+amount +1 minor unit  BLOCK(AMOUNT_MISMATCH)  AMOUNT_MISMATCH  ABORTED AMOUNT_MISMATCH  4.000000→4.000000  1.000000→1.000000  false
+expired               BLOCK(RECEIPT_EXPIRED)  RECEIPT_EXPIRED  ABORTED RECEIPT_EXPIRED  4.000000→4.000000  1.000000→1.000000  false
+reused receipt        BLOCK(RECEIPT_USED)     RECEIPT_USED     ABORTED RECEIPT_USED     4.000000→4.000000  1.000000→1.000000  true
+
+off-chain verdict and on-chain result agree on all 4 cases: true
+total moved payer→merchant: 1.000000 mUSD (expected 1.000000)

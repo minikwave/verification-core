@@ -1,0 +1,6 @@
+move/build/
+move/.aptos/
+.aptos/
+scripts/node_modules/
+.env
+*.key
