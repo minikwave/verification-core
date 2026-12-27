@@ -1,0 +1,20 @@
+# Sun 2026-12-27 22:05 KST, aarch64 Linux sandbox, local only. Agave solana-test-validator 2.3.13 (official x86_64 release) under qemu-x86_64 user-mode, --reset --ticks-per-slot 16 --bpf-program <id> solana_receipt_gate.so
+# solana-test-validator 2.3.13 at http://127.0.0.1:8899 (local only). Synthetic data, throwaway in-memory keypairs, test mint.
+# 'receipt used' on the reused row is true from the earlier happy-path consumption; the reused pay itself failed and moved nothing.
+
+program  4oqf7Q88UarGNCs1NuQyd7YTAqWhHnAxJ3YTLbogwdgK
+mint     2yS8dsrav8knH6aLoXLu7zUgQwr9bKpZL9HZtCg6FncC (test mint, 6 decimals)
+payer    3gCYFkzGr5q6vUKWhe6AMEHqjRhQsxnqPrfHhrNubaXh
+merchant 3hciLSGGfcm3pJCr1rc9ZY2BzxgCLNyKoGRDL7vLdfju
+┌─────────┬────────────────────────┬──────────────────────────┬──────────────────────────┬─────────────────────┬───────────────────────┬──────────────┐
+│ (index) │ case                   │ offchain                 │ onchain                  │ payer before→after  │ merchant before→after │ receipt used │
+├─────────┼────────────────────────┼──────────────────────────┼──────────────────────────┼─────────────────────┼───────────────────────┼──────────────┤
+│ 0       │ 'happy path'           │ 'PASS'                   │ 'EXECUTED 3MiUnmF6wu…'   │ '5.000000→4.000000' │ '0.000000→1.000000'   │ 'true'       │
+│ 1       │ 'amount +1 minor unit' │ 'BLOCK(AMOUNT_MISMATCH)' │ 'FAILED AMOUNT_MISMATCH' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 2       │ 'expired'              │ 'BLOCK(RECEIPT_EXPIRED)' │ 'FAILED RECEIPT_EXPIRED' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 3       │ 'reused receipt'       │ 'BLOCK(RECEIPT_USED)'    │ 'FAILED RECEIPT_USED'    │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'true'       │
+└─────────┴────────────────────────┴──────────────────────────┴──────────────────────────┴─────────────────────┴───────────────────────┴──────────────┘
+
+SPL totals: payer 5.000000 → 4.000000 | merchant 0.000000 → 1.000000
+merchant delta = 1.000000 (expected exactly one 1.000000 transfer)
+off-chain vs on-chain agreement: 4/4

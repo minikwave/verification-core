@@ -1,0 +1,30 @@
+# Sun 2026-12-27 22:05 KST, aarch64 Linux sandbox, local only. cargo test (LiteSVM 0.6.1 + bundled SPL Token program, loads target/deploy/solana_receipt_gate.so)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4m 38s
+     Running unittests src/lib.rs (target/debug/build/solana-receipt-gate/2e6a71efb46cf1e1/out/solana_receipt_gate-2e6a71efb46cf1e1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gate.rs (target/debug/build/solana-receipt-gate/76242093a3a9ecca/out/gate-76242093a3a9ecca)
+
+running 9 tests
+test expired_receipt_is_refused ... ok
+test amount_plus_one_is_refused_and_moves_nothing ... ok
+test failed_transfer_does_not_leave_receipt_consumed ... ok
+test happy_path_moves_exact_amount_and_consumes_receipt ... ok
+test non_authority_cannot_record ... ok
+test payee_mismatch_is_refused_both_in_args_and_destination_account ... ok
+test re_registering_same_hash_is_refused ... ok
+test reused_receipt_is_refused_after_first_pay ... ok
+test unknown_receipt_is_refused ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+
+   Doc-tests solana_receipt_gate
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT:0
