@@ -4,7 +4,7 @@ An SPL token transfer executes **only if a recorded receipt exists** for it: exa
 
 Same design as the Starknet example (`examples/starknet-receipt-gate`): a registry of receipts written by one authority, a gate that consumes the receipt *before* funds move, the same four demo cases (happy / amount+1 / expired / reused), and an off-chain pre-verdict from verification-core `decideCapture`.
 
-> **Status: proof of concept.** Synthetic receipts, a synthetic **test mint** (6 decimals) created on the spot, real SPL Token transfers on a **local validator / LiteSVM only**. Not audited. Not deployed to devnet or mainnet. Do not use with real funds.
+> **Status: proof of concept.** Synthetic receipts, a synthetic **test mint** (6 decimals) created on the spot, real SPL Token transfers on a **local validator / LiteSVM**. Not audited. Not on mainnet. Devnet: the demo supports an explicit `--network devnet` mode, but the program is **not deployed to devnet yet** (blocked on devnet SOL: the RPC faucet is closed and faucet.solana.com needs GitHub sign-in; see `docs/DEVNET.md`). Do not use with real funds.
 
 ## Program (native `solana-program`, `program/`)
 
@@ -43,9 +43,12 @@ cd ../scripts && npm i && npm test
 PROGRAM_ID=$(solana-keygen pubkey ../program/target/deploy/solana_receipt_gate-keypair.json)
 solana-test-validator --reset   # fresh ledger each run; the demo refuses a ledger it already used --bpf-program $PROGRAM_ID ../program/target/deploy/solana_receipt_gate.so &
 PROGRAM_ID=$PROGRAM_ID npm run demo
+
+# 5. devnet (explicit opt-in, test mint only): see docs/DEVNET.md
+PROGRAM_ID=<deployed id> FUNDER_KEYPAIR=<throwaway devnet keypair outside the repo> npm run demo -- --network devnet
 ```
 
-The demo refuses any RPC URL that isn't localhost. All demo keypairs (authority, payer, merchant, mint) are generated in memory and discarded. The program deploy keypair that `cargo build-sbf` writes under `program/target/deploy/` is gitignored, as is every `*-keypair.json`. Nothing here touches devnet or mainnet.
+By default the demo refuses any RPC URL that isn't localhost; `--network devnet` is the only other mode, and it refuses any cluster whose genesis hash is not devnet's and any `mainnet` host. In local mode all demo keypairs (authority, payer, merchant, mint) are generated in memory and discarded. The program deploy keypair that `cargo build-sbf` writes under `program/target/deploy/` is gitignored, as is every `*-keypair.json`. Nothing here touches mainnet.
 
 Recorded output in `docs/`: `build-sbf-output.txt`, `cargo-test-output.txt`, `prejudge-check-output.txt`, `local-validator-demo-output.txt`.
 
@@ -71,7 +74,7 @@ Rust tests (`docs/cargo-test-output.txt`, 9 passed): happy path with balance che
 - The off-chain pre-verdict (`scripts/prejudge.ts`) calls verification-core `decideCapture` directly (amount/identity contract and single-use ledger). Expiry (chain clock) and payee binding are Solana-specific and are checked before it, as in the Starknet example.
 - Single trusted recorder (the config authority). No signed attestations on receipts yet. The receipt hash is an opaque 32-byte id chosen by the recorder.
 - Classic SPL Token only (not Token-2022). Receipt accounts are never closed, so their rent is not reclaimed.
-- Not audited. No devnet or mainnet deployment.
+- Not audited. No mainnet deployment. Devnet deployment pending (runbook in `docs/DEVNET.md`).
 
 ## Next steps
 
