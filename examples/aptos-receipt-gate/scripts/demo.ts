@@ -1,7 +1,7 @@
 /**
  * aptos-receipt-gate — local testnet demo (PoC, synthetic data only).
  *
- * Prereqs:  aptos node run-local-testnet --force-restart --assume-yes
+ * Prereqs:  aptos node run-local-testnet --force-restart --assume-yes --no-txn-stream
  *           (REST http://127.0.0.1:8080, faucet http://127.0.0.1:8081)
  * Run:      cd scripts && npm i && npm run demo
  *
@@ -47,8 +47,8 @@ async function main() {
 
   // Throwaway in-memory keys; the admin key is also the receipt authority key.
   const admin = Account.generate(), payer = Account.generate(), merchant = Account.generate();
-  await aptos.fundAccount({ accountAddress: admin.accountAddress, amount: 100_000_000 });
-  await aptos.fundAccount({ accountAddress: payer.accountAddress, amount: 100_000_000 });
+  await aptos.fundAccount({ accountAddress: admin.accountAddress, amount: 1_000_000_000, options: { waitForIndexer: false, timeoutSecs: 180 } });
+  await aptos.fundAccount({ accountAddress: payer.accountAddress, amount: 1_000_000_000, options: { waitForIndexer: false, timeoutSecs: 180 } });
   const A = admin.accountAddress.toString();
   const mod = `${A}::receipt_gate`;
 
@@ -133,7 +133,7 @@ function abortName(vm: string): string {
 
 async function submit(aptos: Aptos, who: Account, transaction: any, mustSucceed: boolean) {
   const pending = await aptos.signAndSubmitTransaction({ signer: who, transaction });
-  const tx: any = await aptos.waitForTransaction({ transactionHash: pending.hash, options: { checkSuccess: false } });
+  const tx: any = await aptos.waitForTransaction({ transactionHash: pending.hash, options: { checkSuccess: false, timeoutSecs: 180 } });
   if (mustSucceed && !tx.success) throw new Error(`tx ${pending.hash} failed: ${tx.vm_status}`);
   return { hash: tx.hash as string, success: tx.success as boolean, vm_status: tx.vm_status as string };
 }

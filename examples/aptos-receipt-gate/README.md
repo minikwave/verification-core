@@ -4,7 +4,7 @@ A payment executes **only if a verified receipt exists** for it: exact amount, e
 
 This is the Aptos/Move sibling of [`starknet-receipt-gate`](../starknet-receipt-gate) (branch `examples/starknet-receipt-gate`): same Registry + gate design, same four demo cases, and the same off-chain pre-verdict built on [verification-core](https://github.com/minikwave/verification-core) v0.2.0 `decideCapture`.
 
-> **Status: proof of concept.** Synthetic receipts and a synthetic test asset. Verified by **Move unit tests only** (13/13 pass). The local-testnet demo script is written but **has not been recorded yet** (see "Honest status"). Not audited. Not deployed to Aptos testnet or mainnet. Do not use with real funds.
+> **Status: proof of concept.** Synthetic receipts and a synthetic test asset. Verified by Move unit tests (13/13 pass) and one recorded local-testnet run (`docs/local-testnet-demo-output.txt`, 4/4 cases as expected). Not audited. Not deployed to Aptos testnet or mainnet. Do not use with real funds.
 
 ## Move module (`move/sources/receipt_gate.move`)
 
@@ -36,38 +36,43 @@ cd move && aptos move test --dev
 # payee binding and ed25519 signature check; includes "refused attempt does not consume"
 cd scripts && npm i && npm test
 
-# Local-testnet demo (NOT yet recorded, see below)
-aptos node run-local-testnet --force-restart --assume-yes
+# Local-testnet demo (recorded: docs/local-testnet-demo-output.txt)
+# faucet on, no indexer API / txn stream needed
+aptos node run-local-testnet --force-restart --assume-yes --no-txn-stream
 cd scripts && npm i && npm run demo      # needs `aptos` on PATH (or APTOS_BIN)
 ```
 
 The demo generates throwaway in-memory keys (nothing written to disk), funds them from the **local** faucet, compiles + publishes the package under the admin address, mints 5 mUSD to the payer, records three receipts, and runs: happy path, amount +1 minor unit, expired, reused receipt. For each it prints the off-chain verdict, the `validate_payment` view verdict, the committed tx outcome (`EXECUTED` / `ABORTED <code>`), mUSD balances before→after, and `is_used`. It refuses any node or faucet URL that is not `127.0.0.1`/`localhost`, and checks `chain_id == 4`.
 
-Recorded output: `docs/move-test-output.txt`, `docs/prejudge-check-output.txt`. No hosted CI: everything is run locally. These example tests are not picked up by the root `npm test` (`node --test`): the Move tests run under the Aptos CLI and the TS checks are named `*.check.ts` and run via this folder's own `npm test`.
+Recorded output: `docs/move-test-output.txt`, `docs/prejudge-check-output.txt`, `docs/local-testnet-demo-output.txt`. No hosted CI: everything is run locally. These example tests are not picked up by the root `npm test` (`node --test`): the Move tests run under the Aptos CLI and the TS checks are named `*.check.ts` and run via this folder's own `npm test`.
 
-Expected demo table (same verdicts the unit tests assert; to be replaced by a recorded run):
+Recorded local-testnet run (Aptos CLI 9.7.0 local testnet, chain id 4; full output with module/payer/merchant addresses in `docs/local-testnet-demo-output.txt`):
 
 ```
-case                   offchain                 validate          onchain                    payer mUSD            merchant mUSD
-happy path             PASS                     PASS              EXECUTED                   5.000000→4.000000     0.000000→1.000000
-amount +1 minor unit   BLOCK(AMOUNT_MISMATCH)   AMOUNT_MISMATCH   ABORTED AMOUNT_MISMATCH    4.000000→4.000000     1.000000→1.000000
-expired                BLOCK(RECEIPT_EXPIRED)   RECEIPT_EXPIRED   ABORTED RECEIPT_EXPIRED    4.000000→4.000000     1.000000→1.000000
-reused receipt         BLOCK(RECEIPT_USED)      RECEIPT_USED      ABORTED RECEIPT_USED       4.000000→4.000000     1.000000→1.000000
+case                  offchain                validate         onchain                  payer mUSD         merchant mUSD      receipt used
+happy path            PASS                    PASS             EXECUTED 0xd5cc…         5.000000→4.000000  0.000000→1.000000  true
+amount +1 minor unit  BLOCK(AMOUNT_MISMATCH)  AMOUNT_MISMATCH  ABORTED AMOUNT_MISMATCH  4.000000→4.000000  1.000000→1.000000  false
+expired               BLOCK(RECEIPT_EXPIRED)  RECEIPT_EXPIRED  ABORTED RECEIPT_EXPIRED  4.000000→4.000000  1.000000→1.000000  false
+reused receipt        BLOCK(RECEIPT_USED)     RECEIPT_USED     ABORTED RECEIPT_USED     4.000000→4.000000  1.000000→1.000000  true
+
+off-chain verdict and on-chain result agree on all 4 cases: true
+total moved payer→merchant: 1.000000 mUSD (expected 1.000000)
 ```
+
+`receipt used` is `true` on the reused row because order-1 was consumed by the happy path; the refused attempt itself changed nothing (balances unchanged, tx aborted).
 
 ## Honest status / limitations
 
-- **PoC only.** Synthetic receipts, synthetic `mUSD` managed FA (not APT/USDC). Verified by Move unit tests (the Move VM with the real framework, `primary_fungible_store` transfers and `aptos_std::ed25519`), not yet by a recorded local-testnet run.
-- **Local-testnet demo not recorded.** In the build sandbox the local testnet started (REST + faucet up, chain id 4) but the node was OOM-killed twice by the host while sharing memory with other jobs, before the demo could finish. The script parses and its localhost guard was exercised; re-run it on a machine with ≥4 GB free and commit `docs/local-testnet-demo-output.txt`.
+- **PoC only.** Synthetic receipts, synthetic `mUSD` managed FA (not APT/USDC). Verified by Move unit tests (the Move VM with the real framework, `primary_fungible_store` transfers and `aptos_std::ed25519`) and by one recorded run on a single-validator **local** testnet. Not run on Aptos testnet/devnet.
+- **Local testnet only.** The demo was recorded once on `aptos node run-local-testnet` (single validator, faucet, no indexer). The script funds accounts with `waitForIndexer: false` (no indexer API runs) and with 10 APT each, since the SDK default max gas (2,000,000 units × 100 octas) for the package publish exceeds 1 APT. Addresses and tx hashes in the recorded output are from throwaway keys on a local chain and are not reproducible elsewhere.
 - The off-chain pre-verdict maps the attempt onto `decideCapture` (amount/identity contract and single-use ledger). Expiry, payee binding and the ed25519 signature are Aptos-specific and are checked around it, in the same order as the module (except "used", which the off-chain ledger reports last).
 - Single authority key, set once at `init`; no key rotation or multi-signer attestations yet.
 - No Aptos testnet or mainnet deployment. Not audited.
 
 ## Next steps
 
-1. Record the local-testnet demo output.
-2. Key rotation / multiple authorities; receipt revocation.
-3. Swap mUSD for a real test FA (e.g. a testnet USDC) and a public testnet demo.
+1. Key rotation / multiple authorities; receipt revocation.
+2. Swap mUSD for a real test FA (e.g. a testnet USDC) and a public testnet demo.
 
 ## License
 
