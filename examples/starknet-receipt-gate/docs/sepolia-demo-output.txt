@@ -1,0 +1,29 @@
+MockERC20 (mUSD) 0x3c932be75546358b722576a72a19d128d0ba9030ea160229f04ef2292d620d2
+ReceiptRegistry  0x484a09c32ea9a57c291f476f6b4d56385265bf30f94c897d8aba78ce57d314f
+ReceiptGate      0x1f1bb9152285e892cc116eafba175613d8d75564761b1223c65a1a9b7751309
+payer    0x46a3ee136e15f7c372ab4dc9d3f2259e56f23a4e08d513ee9c093dbf52eb701
+merchant 0x11bb5872801f409a574996b878d8fa3fc21bae813cd6ccc769b6cbf46fdcf3c
+payer approved gate for 5.000000 mUSD
+┌─────────┬────────────────────────┬──────────────────────────┬───────────────────┬──────────────────────────────────────────┬─────────────────────┬───────────────────────┬──────────────┐
+│ (index) │ case                   │ offchain                 │ validate          │ onchain                                  │ payer before→after  │ merchant before→after │ receipt used │
+├─────────┼────────────────────────┼──────────────────────────┼───────────────────┼──────────────────────────────────────────┼─────────────────────┼───────────────────────┼──────────────┤
+│ 0       │ 'happy path'           │ 'PASS'                   │ 'PASS'            │ 'EXECUTED 0x732a243670…'                 │ '5.000000→4.000000' │ '0.000000→1.000000'   │ 'true'       │
+│ 1       │ 'amount +1 minor unit' │ 'BLOCK(AMOUNT_MISMATCH)' │ 'AMOUNT_MISMATCH' │ 'REVERTED AMOUNT_MISMATCH 0x6f7c8a5b2a…' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 2       │ 'expired'              │ 'BLOCK(RECEIPT_EXPIRED)' │ 'RECEIPT_EXPIRED' │ 'REVERTED RECEIPT_EXPIRED 0x17ab0193eb…' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 3       │ 'reused receipt'       │ 'BLOCK(RECEIPT_USED)'    │ 'RECEIPT_USED'    │ 'REVERTED RECEIPT_USED 0x729c25a4cc…'    │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'true'       │
+└─────────┴────────────────────────┴──────────────────────────┴───────────────────┴──────────────────────────────────────────┴─────────────────────┴───────────────────────┴──────────────┘
+
+ERC-20 totals (mUSD): payer 5.000000 → 4.000000 | merchant 0.000000 → 1.000000
+merchant delta = 1.000000 (expected exactly one 1.000000 transfer)
+deploy_MockERC20             https://sepolia.voyager.online/tx/0x561f5f2206ae3977ea9af090bf9ecfdc99f844a273f73e9a8fbe35cdcb32e99
+deploy_ReceiptRegistry       https://sepolia.voyager.online/tx/0x59df7c471709ab499759fad14ca23fc945d7be423e99c5d46e359ae516e3912
+deploy_ReceiptGate           https://sepolia.voyager.online/tx/0x7366959360256e4299d07bb6e834b24c97fd31bf9133904a8fe47866cf3877f
+set_gate                     https://sepolia.voyager.online/tx/0x550c4cd60936e647652bfa155cf512558081c98ba17b737db77b2e57e7d4287
+approve                      https://sepolia.voyager.online/tx/0x420f784fffdbfd42e7bb41624a1c6fe5d34986afd34b0a11476e9607ad908d6
+record_0x5ec0de01            https://sepolia.voyager.online/tx/0x1759ea5246c73729dd1debf6cc3b40a0a0b26d4b2f2f00038af8918c41bdf73
+record_0x5ec0de02            https://sepolia.voyager.online/tx/0x233f924190915b676a57861d90a2bf728539d5c7b731e991a55da5ef36a2b90
+record_0x5ec0de03            https://sepolia.voyager.online/tx/0x47fd5081aae5fdc02b063ec4f423078878fa57fc155b020e9575aacb59aa4d9
+happy path                   https://sepolia.voyager.online/tx/0x732a2436700c4459b9a6375e81cbd42fb8c4c993ccd17e1c5ee5788583a57ec
+amount +1 minor unit         https://sepolia.voyager.online/tx/0x6f7c8a5b2acee853bfc96f998daacad2e7d4b2dff1e33ba4c5dabdb7032239f
+expired                      https://sepolia.voyager.online/tx/0x17ab0193ebd4ec2158f9f92d6c7c215360e67d9f4cedfe5a2e7d28cb5210f4a
+reused receipt               https://sepolia.voyager.online/tx/0x729c25a4cceaf7e7bd24c66c2057b84e246a41acc1490d171318b59d5511381

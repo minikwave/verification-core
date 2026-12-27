@@ -1,0 +1,2 @@
+   Compiling receipt_gate v0.1.0 (/workspace/work/sn-erc20/verification-core/examples/starknet-receipt-gate/contracts/Scarb.toml)
+    Finished `dev` profile target(s) in 0 seconds

@@ -1,0 +1,82 @@
+{
+  "network": "sepolia",
+  "rpc": "https://starknet-sepolia.drpc.org",
+  "txs": {
+    "deploy_MockERC20": "0x561f5f2206ae3977ea9af090bf9ecfdc99f844a273f73e9a8fbe35cdcb32e99",
+    "deploy_ReceiptRegistry": "0x59df7c471709ab499759fad14ca23fc945d7be423e99c5d46e359ae516e3912",
+    "deploy_ReceiptGate": "0x7366959360256e4299d07bb6e834b24c97fd31bf9133904a8fe47866cf3877f",
+    "set_gate": "0x550c4cd60936e647652bfa155cf512558081c98ba17b737db77b2e57e7d4287",
+    "approve": "0x420f784fffdbfd42e7bb41624a1c6fe5d34986afd34b0a11476e9607ad908d6",
+    "record_0x5ec0de01": "0x1759ea5246c73729dd1debf6cc3b40a0a0b26d4b2f2f00038af8918c41bdf73",
+    "record_0x5ec0de02": "0x233f924190915b676a57861d90a2bf728539d5c7b731e991a55da5ef36a2b90",
+    "record_0x5ec0de03": "0x47fd5081aae5fdc02b063ec4f423078878fa57fc155b020e9575aacb59aa4d9"
+  },
+  "cases": [
+    {
+      "case": "happy path",
+      "offchain": "PASS",
+      "validate": "PASS",
+      "onchain": "EXECUTED 0x732a243670…",
+      "payer before→after": "5.000000→4.000000",
+      "merchant before→after": "0.000000→1.000000",
+      "receipt used": "true",
+      "tx": "0x732a2436700c4459b9a6375e81cbd42fb8c4c993ccd17e1c5ee5788583a57ec"
+    },
+    {
+      "case": "amount +1 minor unit",
+      "offchain": "BLOCK(AMOUNT_MISMATCH)",
+      "validate": "AMOUNT_MISMATCH",
+      "onchain": "REVERTED AMOUNT_MISMATCH 0x6f7c8a5b2a…",
+      "payer before→after": "4.000000→4.000000",
+      "merchant before→after": "1.000000→1.000000",
+      "receipt used": "false",
+      "tx": "0x6f7c8a5b2acee853bfc96f998daacad2e7d4b2dff1e33ba4c5dabdb7032239f"
+    },
+    {
+      "case": "expired",
+      "offchain": "BLOCK(RECEIPT_EXPIRED)",
+      "validate": "RECEIPT_EXPIRED",
+      "onchain": "REVERTED RECEIPT_EXPIRED 0x17ab0193eb…",
+      "payer before→after": "4.000000→4.000000",
+      "merchant before→after": "1.000000→1.000000",
+      "receipt used": "false",
+      "tx": "0x17ab0193ebd4ec2158f9f92d6c7c215360e67d9f4cedfe5a2e7d28cb5210f4a"
+    },
+    {
+      "case": "reused receipt",
+      "offchain": "BLOCK(RECEIPT_USED)",
+      "validate": "RECEIPT_USED",
+      "onchain": "REVERTED RECEIPT_USED 0x729c25a4cc…",
+      "payer before→after": "4.000000→4.000000",
+      "merchant before→after": "1.000000→1.000000",
+      "receipt used": "true",
+      "tx": "0x729c25a4cceaf7e7bd24c66c2057b84e246a41acc1490d171318b59d5511381"
+    }
+  ],
+  "accounts": {
+    "owner": "0x46a3ee136e15f7c372ab4dc9d3f2259e56f23a4e08d513ee9c093dbf52eb701",
+    "payer": "0x46a3ee136e15f7c372ab4dc9d3f2259e56f23a4e08d513ee9c093dbf52eb701",
+    "merchant": "0x11bb5872801f409a574996b878d8fa3fc21bae813cd6ccc769b6cbf46fdcf3c"
+  },
+  "classes": {
+    "MockERC20": "0x7da1e89b862a330d46bbe4fa0cc48fbb9f288c857fe74854f84df2d31f36aa2",
+    "ReceiptRegistry": "0x2a10badd9f8d60455c22a9b3c884a3fe4e992cac10f47a43de4440e619474f2",
+    "ReceiptGate": "0x3fbb3160c14f42864a9857282f171838b2e13e3387a08b016001704d64dbcd6"
+  },
+  "contracts": {
+    "MockERC20": "0x3c932be75546358b722576a72a19d128d0ba9030ea160229f04ef2292d620d2",
+    "ReceiptRegistry": "0x484a09c32ea9a57c291f476f6b4d56385265bf30f94c897d8aba78ce57d314f",
+    "ReceiptGate": "0x1f1bb9152285e892cc116eafba175613d8d75564761b1223c65a1a9b7751309"
+  },
+  "totals": {
+    "payer": [
+      "5.000000",
+      "4.000000"
+    ],
+    "merchant": [
+      "0.000000",
+      "1.000000"
+    ]
+  },
+  "finishedAt": "2026-12-27T12:38:05.322Z"
+}

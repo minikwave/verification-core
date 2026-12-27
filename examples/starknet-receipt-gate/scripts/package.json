@@ -1,0 +1,19 @@
+{
+  "name": "starknet-receipt-gate-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "demo": "tsx demo.ts",
+    "demo:sepolia": "tsx demo.ts --network sepolia",
+    "test": "tsx --test prejudge-check.ts"
+  },
+  "dependencies": {
+    "@minikwave/verification-core": "github:minikwave/verification-core#v0.2.0",
+    "@types/node": "^26.6.12",
+    "starknet": "^11.14.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
