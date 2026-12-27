@@ -4,7 +4,7 @@ A payment executes **only if a verified receipt exists** for it: exact amount, e
 
 This is the Aptos/Move sibling of [`starknet-receipt-gate`](../starknet-receipt-gate) (branch `examples/starknet-receipt-gate`): same Registry + gate design, same four demo cases, and the same off-chain pre-verdict built on [verification-core](https://github.com/minikwave/verification-core) v0.2.0 `decideCapture`.
 
-> **Status: proof of concept.** Synthetic receipts and a synthetic test asset. Verified by Move unit tests (13/13 pass) and one recorded local-testnet run (`docs/local-testnet-demo-output.txt`, 4/4 cases as expected). Not audited. Not deployed to Aptos testnet or mainnet. Do not use with real funds.
+> **Status: proof of concept.** Synthetic receipts and a synthetic test asset. Verified by Move unit tests (13/13 pass) and one recorded local-testnet run (`docs/local-testnet-demo-output.txt`, 4/4 cases as expected). Not audited. Aptos testnet: the demo runs there behind an explicit `--network testnet` flag, but the deployment is **pending testnet APT funding** (the official testnet faucet requires a human Google sign-in), see [`docs/TESTNET.md`](docs/TESTNET.md). Not deployed to mainnet. Do not use with real funds.
 
 ## Move module (`move/sources/receipt_gate.move`)
 
@@ -40,6 +40,9 @@ cd scripts && npm i && npm test
 # faucet on, no indexer API / txn stream needed
 aptos node run-local-testnet --force-restart --assume-yes --no-txn-stream
 cd scripts && npm i && npm run demo      # needs `aptos` on PATH (or APTOS_BIN)
+
+# Aptos testnet (explicit flag; pre-funded throwaway keys kept outside the repo; never mainnet)
+APTOS_TESTNET_KEYS=/path/outside/repo/keys.json npm run demo -- --network testnet
 ```
 
 The demo generates throwaway in-memory keys (nothing written to disk), funds them from the **local** faucet, compiles + publishes the package under the admin address, mints 5 mUSD to the payer, records three receipts, and runs: happy path, amount +1 minor unit, expired, reused receipt. For each it prints the off-chain verdict, the `validate_payment` view verdict, the committed tx outcome (`EXECUTED` / `ABORTED <code>`), mUSD balances before→after, and `is_used`. It refuses any node or faucet URL that is not `127.0.0.1`/`localhost`, and checks `chain_id == 4`.
@@ -67,7 +70,7 @@ total moved payer→merchant: 1.000000 mUSD (expected 1.000000)
 - **Local testnet only.** The demo was recorded once on `aptos node run-local-testnet` (single validator, faucet, no indexer). The script funds accounts with `waitForIndexer: false` (no indexer API runs) and with 10 APT each, since the SDK default max gas (2,000,000 units × 100 octas) for the package publish exceeds 1 APT. Addresses and tx hashes in the recorded output are from throwaway keys on a local chain and are not reproducible elsewhere.
 - The off-chain pre-verdict maps the attempt onto `decideCapture` (amount/identity contract and single-use ledger). Expiry, payee binding and the ed25519 signature are Aptos-specific and are checked around it, in the same order as the module (except "used", which the off-chain ledger reports last).
 - Single authority key, set once at `init`; no key rotation or multi-signer attestations yet.
-- No Aptos testnet or mainnet deployment. Not audited.
+- Aptos testnet deployment pending funding (`docs/TESTNET.md`). No mainnet deployment. Not audited.
 
 ## Next steps
 
