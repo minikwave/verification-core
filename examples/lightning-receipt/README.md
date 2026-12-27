@@ -140,7 +140,7 @@ The CLI prints one JSON object. Exit codes: `0` PASS, `1` FAIL, `2` ABSTAIN,
 `64` usage error.
 
 Test files are named `*.check.mjs` on purpose. The repo-root `npm test`
-(`node --test`) does not pick them up, so root CI does not need this example's
+(`node --test`) does not pick them up, so the root test run does not need this example's
 dependencies.
 
 ## Not done yet (plan days 5–7)
