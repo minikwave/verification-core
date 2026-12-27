@@ -1,0 +1,55 @@
+{
+  "label": "mainnet public RPC",
+  "chainId": 1,
+  "source": "https://ethereum-rpc.publicnode.com",
+  "head": {
+    "number": 26721664,
+    "timestamp": 1798374491
+  },
+  "receipts": {
+    "0x4b7d6f58eb44463d016fa7b28ccb83c6cf2b91bf0bcf5c763476aab6c211b2ef": {
+      "transactionHash": "0x4b7d6f58eb44463d016fa7b28ccb83c6cf2b91bf0bcf5c763476aab6c211b2ef",
+      "status": 1,
+      "from": "0x88019550f0bc2b3636ead6ba2d26d77d2453e4bb",
+      "to": "0x889edc2edab5f40e902b864ad4d7ade8e412f9b1",
+      "blockNumber": 26717868,
+      "blockHash": "0xd8e80b7a8cd07f01d2f63caf2dd9b4efcce84daf6b829441bc8a2e198b4b7363",
+      "blockTimestamp": 1798328567,
+      "logs": [
+        {
+          "address": "0x889edc2edab5f40e902b864ad4d7ade8e412f9b1",
+          "topics": [
+            "0x6ad26c5e238e7d002799f9a5db07e81ef14e37386ae03496d7a7ef04713e145b",
+            "0x0000000000000000000000000000000000000000000000000000000000022d91",
+            "0x00000000000000000000000088019550f0bc2b3636ead6ba2d26d77d2453e4bb",
+            "0x00000000000000000000000088019550f0bc2b3636ead6ba2d26d77d2453e4bb"
+          ],
+          "data": "0x000000000000000000000000000000000000000000000000096fd865af440000",
+          "logIndex": 1917
+        },
+        {
+          "address": "0x889edc2edab5f40e902b864ad4d7ade8e412f9b1",
+          "topics": [
+            "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+            "0x00000000000000000000000088019550f0bc2b3636ead6ba2d26d77d2453e4bb",
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000022d91"
+          ],
+          "data": "0x",
+          "logIndex": 1918
+        }
+      ]
+    }
+  },
+  "withdrawalStatus": [
+    {
+      "requestId": "142737",
+      "amountOfStETH": "680000000000000000",
+      "amountOfShares": "543945951079730381",
+      "owner": "0x88019550f0bc2b3636ead6ba2d26d77d2453e4bb",
+      "timestamp": 1795644191,
+      "isFinalized": true,
+      "isClaimed": true
+    }
+  ]
+}
