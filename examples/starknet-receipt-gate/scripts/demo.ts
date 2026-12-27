@@ -5,8 +5,13 @@
  *           cd contracts && scarb build  (with casm = true)
  * Run:      cd scripts && npm run demo
  *
- * Prints, side by side, an off-chain pre-verdict (PASS/BLOCK) from the real
- * verification-core decision contract (decideCapture) and the on-chain result of ReceiptGate.pay.
+ * Deploys a minimal MockERC20 (mUSD, 6 decimals, whole supply minted to the payer),
+ * the ReceiptRegistry and the ReceiptGate; the payer approves the gate, then each
+ * attempt calls ReceiptGate.pay *as the payer*. On PASS the gate pulls `amount` from
+ * payer to merchant with a real ERC-20 transfer_from; on any refusal the tx reverts and
+ * no tokens move. Prints, side by side, an off-chain pre-verdict (PASS/BLOCK) from the
+ * real verification-core decision contract (decideCapture), the on-chain view verdict,
+ * the pay() outcome, and real ERC-20 balances before/after.
  * Never targets Sepolia/mainnet: refuses any RPC URL that is not localhost.
  */
 import { readFileSync } from "node:fs";
@@ -39,15 +44,28 @@ async function main() {
   })).json()).result;
   const owner = new Account({ provider, address: accs[0].address, signer: accs[0].private_key });
   const merchant = accs[1].address as string;
+  const payer = new Account({ provider, address: accs[2].address, signer: accs[2].private_key });
+
+  const FUND = 5_000_000n; // 5.000000 mUSD to the payer
+  const tok = await owner.declareAndDeploy({
+    ...load("MockERC20"),
+    constructorCalldata: CallData.compile({ recipient: payer.address, initial_supply: { low: FUND, high: 0n } }),
+  });
+  const tokAddr = tok.deploy.contract_address;
 
   const reg = await owner.declareAndDeploy({ ...load("ReceiptRegistry"), constructorCalldata: CallData.compile({ owner: owner.address }) });
   const regAddr = reg.deploy.contract_address;
-  const gate = await owner.declareAndDeploy({ ...load("ReceiptGate"), constructorCalldata: CallData.compile({ registry: regAddr }) });
+  const gate = await owner.declareAndDeploy({ ...load("ReceiptGate"), constructorCalldata: CallData.compile({ registry: regAddr, token: tokAddr }) });
   const gateAddr = gate.deploy.contract_address;
-  console.log(`ReceiptRegistry ${regAddr}\nReceiptGate     ${gateAddr}`);
+  console.log(`MockERC20 (mUSD) ${tokAddr}\nReceiptRegistry  ${regAddr}\nReceiptGate      ${gateAddr}`);
+  console.log(`payer    ${payer.address}\nmerchant ${merchant}`);
 
   const registry = new Contract({ abi: load("ReceiptRegistry").contract.abi, address: regAddr, providerOrAccount: owner });
-  const gateC = new Contract({ abi: load("ReceiptGate").contract.abi, address: gateAddr, providerOrAccount: owner });
+  // pay() is sent by the payer: the gate pulls funds from msg caller via transfer_from
+  const gateC = new Contract({ abi: load("ReceiptGate").contract.abi, address: gateAddr, providerOrAccount: payer });
+  const tokenAsPayer = new Contract({ abi: load("MockERC20").contract.abi, address: tokAddr, providerOrAccount: payer });
+  const bal = async (a: string) => BigInt((await tokenAsPayer.call("balance_of", [a])) as any);
+  const fmt = (v: bigint) => `${v / 1_000_000n}.${(v % 1_000_000n).toString().padStart(6, "0")}`;
 
   const wait = async (p: Promise<{ transaction_hash: string }>) => {
     const { transaction_hash } = await p;
@@ -55,6 +73,9 @@ async function main() {
     return transaction_hash;
   };
   await wait(registry.invoke("set_gate", [gateAddr]));
+  await wait(tokenAsPayer.invoke("approve", [gateAddr, { low: FUND, high: 0n }]));
+  const payerStart = await bal(payer.address), merchantStart = await bal(merchant);
+  console.log(`payer approved gate for ${fmt(FUND)} mUSD`);
 
   const now = (await provider.getBlock("latest")).timestamp;
   const AMT = 1_000_000n;
@@ -76,7 +97,7 @@ async function main() {
   const vcLedger = createCaptureLedger();
   const rows: Record<string, string>[] = [];
   for (const a of attempts) {
-    const before = BigInt((await gateC.call("total_paid", [])) as any);
+    const pB = await bal(payer.address), mB = await bal(merchant);
     const pre = preVerdict(receipts.find((r) => r.hash === a.hash), a, now, vcLedger);
     const view = decodeFelt(await gateC.call("validate_payment", [a.hash, { low: a.amount, high: 0n }, a.payee]));
     let onchain: string;
@@ -84,13 +105,21 @@ async function main() {
       const tx = await wait(gateC.invoke("pay", [a.hash, { low: a.amount, high: 0n }, a.payee]));
       onchain = `EXECUTED ${tx.slice(0, 12)}…`;
     } catch (e: any) {
-      const m = String(e?.message ?? e).match(/(AMOUNT_MISMATCH|RECEIPT_EXPIRED|RECEIPT_USED|PAYEE_MISMATCH|UNKNOWN_RECEIPT)/);
+      const m = String(e?.message ?? e).match(/(AMOUNT_MISMATCH|RECEIPT_EXPIRED|RECEIPT_USED|PAYEE_MISMATCH|UNKNOWN_RECEIPT|INSUFFICIENT_ALLOWANCE|INSUFFICIENT_BALANCE)/);
       onchain = `REVERTED ${m ? m[1] : "(see error)"}`;
     }
-    const after = BigInt((await gateC.call("total_paid", [])) as any);
-    rows.push({ case: a.label, offchain: pre, validate: view, onchain, moved: (after - before).toString() });
+    const pA = await bal(payer.address), mA = await bal(merchant);
+    rows.push({
+      case: a.label, offchain: pre, validate: view, onchain,
+      "payer before→after": `${fmt(pB)}→${fmt(pA)}`,
+      "merchant before→after": `${fmt(mB)}→${fmt(mA)}`,
+      "receipt used": String((await registry.call("get_receipt", [a.hash]) as any).used),
+    });
   }
   console.table(rows);
+  const payerEnd = await bal(payer.address), merchantEnd = await bal(merchant);
+  console.log(`\nERC-20 totals (mUSD): payer ${fmt(payerStart)} → ${fmt(payerEnd)} | merchant ${fmt(merchantStart)} → ${fmt(merchantEnd)}`);
+  console.log(`merchant delta = ${fmt(merchantEnd - merchantStart)} (expected exactly one ${fmt(AMT)} transfer)`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

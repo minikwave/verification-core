@@ -1,9 +1,20 @@
-ReceiptGate     0x1428b2ee213a69ad9dce6629d312d544da0531810feec3ea7fbfd13bceeaed7
-┌─────────┬────────────────────────┬──────────────────────────┬───────────────────┬────────────────────────────┬───────────┐
-│ (index) │ case                   │ offchain                 │ validate          │ onchain                    │ moved     │
-├─────────┼────────────────────────┼──────────────────────────┼───────────────────┼────────────────────────────┼───────────┤
-│ 0       │ 'happy path'           │ 'PASS'                   │ 'PASS'            │ 'EXECUTED 0x51b55cb00e…'   │ '1000000' │
-│ 1       │ 'amount +1 minor unit' │ 'BLOCK(AMOUNT_MISMATCH)' │ 'AMOUNT_MISMATCH' │ 'REVERTED AMOUNT_MISMATCH' │ '0'       │
-│ 2       │ 'expired'              │ 'BLOCK(RECEIPT_EXPIRED)' │ 'RECEIPT_EXPIRED' │ 'REVERTED RECEIPT_EXPIRED' │ '0'       │
-│ 3       │ 'reused receipt'       │ 'BLOCK(RECEIPT_USED)'    │ 'RECEIPT_USED'    │ 'REVERTED RECEIPT_USED'    │ '0'       │
-└─────────┴────────────────────────┴──────────────────────────┴───────────────────┴────────────────────────────┴───────────┘
+# starknet-devnet 0.12.0 --seed 0 (local only), 2026-12-27T10:04Z. Synthetic data.
+# 'receipt used' on the reused row is true from the earlier happy-path consumption; the reused pay() itself reverted and moved nothing.
+
+MockERC20 (mUSD) 0x6192aea8b6ff5de52aa830f96fa6626ce64691c94e6efe0185f34facfd6bc5a
+ReceiptRegistry  0x38a2bb173e2dc665f1e70aad2829685466e77eab55142ee108272e9e3488c79
+ReceiptGate      0x87c110c87e8c78296de0391ec5f5cb0d93c70792736d805035a8e06e291dee
+payer    0x49dfb8ce986e21d354ac93ea65e6a11f639c1934ea253e5ff14ca62eca0f38e
+merchant 0x78662e7352d062084b0010068b99288486c2d8b914f6e2a55ce945f8792c8b1
+payer approved gate for 5.000000 mUSD
+┌─────────┬────────────────────────┬──────────────────────────┬───────────────────┬────────────────────────────┬─────────────────────┬───────────────────────┬──────────────┐
+│ (index) │ case                   │ offchain                 │ validate          │ onchain                    │ payer before→after  │ merchant before→after │ receipt used │
+├─────────┼────────────────────────┼──────────────────────────┼───────────────────┼────────────────────────────┼─────────────────────┼───────────────────────┼──────────────┤
+│ 0       │ 'happy path'           │ 'PASS'                   │ 'PASS'            │ 'EXECUTED 0xe6a45da9aa…'   │ '5.000000→4.000000' │ '0.000000→1.000000'   │ 'true'       │
+│ 1       │ 'amount +1 minor unit' │ 'BLOCK(AMOUNT_MISMATCH)' │ 'AMOUNT_MISMATCH' │ 'REVERTED AMOUNT_MISMATCH' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 2       │ 'expired'              │ 'BLOCK(RECEIPT_EXPIRED)' │ 'RECEIPT_EXPIRED' │ 'REVERTED RECEIPT_EXPIRED' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 3       │ 'reused receipt'       │ 'BLOCK(RECEIPT_USED)'    │ 'RECEIPT_USED'    │ 'REVERTED RECEIPT_USED'    │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'true'       │
+└─────────┴────────────────────────┴──────────────────────────┴───────────────────┴────────────────────────────┴─────────────────────┴───────────────────────┴──────────────┘
+
+ERC-20 totals (mUSD): payer 5.000000 → 4.000000 | merchant 0.000000 → 1.000000
+merchant delta = 1.000000 (expected exactly one 1.000000 transfer)
