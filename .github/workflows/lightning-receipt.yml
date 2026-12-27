@@ -1,0 +1,35 @@
+name: lightning-receipt example
+
+on:
+  push:
+    paths:
+      - 'examples/lightning-receipt/**'
+      - '.github/workflows/lightning-receipt.yml'
+  pull_request:
+    paths:
+      - 'examples/lightning-receipt/**'
+      - '.github/workflows/lightning-receipt.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    defaults:
+      run:
+        working-directory: examples/lightning-receipt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm test
+      - name: vectors are reproducible
+        run: |
+          npm run vectors
+          git diff --exit-code -- vectors/bolt11.v0.json
