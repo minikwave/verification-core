@@ -1,0 +1,19 @@
+# solana-test-validator 2.3.13 at http://127.0.0.1:8899 (local only). Synthetic data, throwaway in-memory keypairs, test mint.
+# 'receipt used' on the reused row is true from the earlier happy-path consumption; the reused pay itself failed and moved nothing.
+
+program  4oqf7Q88UarGNCs1NuQyd7YTAqWhHnAxJ3YTLbogwdgK
+mint     5RpLSad6as7E9e3YQGH1YfnW83BikeHMX9jGunApTxNQ (test mint, 6 decimals)
+payer    FAiyH1x8rZLdJBXSE3x7zEHR9NZp7LrV6WVs67tFRYMF
+merchant DREhXPQDUwCwgJcnxqg5CvvKTvEp9K5ugffQy7B7PGYx
+┌─────────┬────────────────────────┬──────────────────────────┬──────────────────────────┬─────────────────────┬───────────────────────┬──────────────┐
+│ (index) │ case                   │ offchain                 │ onchain                  │ payer before→after  │ merchant before→after │ receipt used │
+├─────────┼────────────────────────┼──────────────────────────┼──────────────────────────┼─────────────────────┼───────────────────────┼──────────────┤
+│ 0       │ 'happy path'           │ 'PASS'                   │ 'EXECUTED 5UeYbKqZUJ…'   │ '5.000000→4.000000' │ '0.000000→1.000000'   │ 'true'       │
+│ 1       │ 'amount +1 minor unit' │ 'BLOCK(AMOUNT_MISMATCH)' │ 'FAILED AMOUNT_MISMATCH' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 2       │ 'expired'              │ 'BLOCK(RECEIPT_EXPIRED)' │ 'FAILED RECEIPT_EXPIRED' │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'false'      │
+│ 3       │ 'reused receipt'       │ 'BLOCK(RECEIPT_USED)'    │ 'FAILED RECEIPT_USED'    │ '4.000000→4.000000' │ '1.000000→1.000000'   │ 'true'       │
+└─────────┴────────────────────────┴──────────────────────────┴──────────────────────────┴─────────────────────┴───────────────────────┴──────────────┘
+
+SPL totals: payer 5.000000 → 4.000000 | merchant 0.000000 → 1.000000
+merchant delta = 1.000000 (expected exactly one 1.000000 transfer)
+off-chain vs on-chain agreement: 4/4

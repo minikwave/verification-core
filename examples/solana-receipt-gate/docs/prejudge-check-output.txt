@@ -1,0 +1,51 @@
+# Sun 2026-12-27 22:05 KST, aarch64 Linux sandbox, local only. npm test (tsx --test prejudge.check.ts), verification-core from this repo (file:../../..)
+
+> solana-receipt-gate-scripts@0.1.0 test
+> tsx --test prejudge.check.ts
+
+TAP version 13
+# Subtest: happy path passes once
+ok 1 - happy path passes once
+  ---
+  duration_ms: 1.54742
+  type: 'test'
+  ...
+# Subtest: second operation on same receipt is blocked as used
+ok 2 - second operation on same receipt is blocked as used
+  ---
+  duration_ms: 0.384588
+  type: 'test'
+  ...
+# Subtest: amount +1 minor unit is blocked
+ok 3 - amount +1 minor unit is blocked
+  ---
+  duration_ms: 0.55049
+  type: 'test'
+  ...
+# Subtest: expired is blocked (now >= expires_at)
+ok 4 - expired is blocked (now >= expires_at)
+  ---
+  duration_ms: 0.113122
+  type: 'test'
+  ...
+# Subtest: payee mismatch is blocked
+ok 5 - payee mismatch is blocked
+  ---
+  duration_ms: 0.090532
+  type: 'test'
+  ...
+# Subtest: unknown receipt is blocked
+ok 6 - unknown receipt is blocked
+  ---
+  duration_ms: 0.091556
+  type: 'test'
+  ...
+1..6
+# tests 6
+# suites 0
+# pass 6
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 553.680991

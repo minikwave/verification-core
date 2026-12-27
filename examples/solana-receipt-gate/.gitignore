@@ -1,0 +1,9 @@
+program/target/
+program/test-ledger/
+scripts/node_modules/
+test-ledger/
+# throwaway keypairs (never commit keys)
+*-keypair.json
+keys/
+*.key
+.env
